@@ -35,7 +35,7 @@ public interface InventoryService {
      * Called by the Product Module when a new item is listed.
      * Initializes the inventory ledger with 0 stock.
      */
-    void initializeInventory(UUID productId);
+    void initializeInventory(UUID productId, int Quantity);
 
     /**
      * Called when a seller adds new physical stock.

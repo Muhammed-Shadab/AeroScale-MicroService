@@ -237,7 +237,7 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     @Transactional
-    public void initializeInventory(UUID productId) {
+    public void initializeInventory(UUID productId, int quantity) {
         // Prevent duplicate ledger creation
         if (inventoryRepository.findByProductId(productId).isPresent()) {
             throw new IllegalStateException("Inventory ledger already exists for this product");
@@ -245,8 +245,8 @@ public class InventoryServiceImpl implements InventoryService {
 
         Inventory newLedger = Inventory.builder()
                 .productId(productId)
-                .totalStock(0)
-                .totalStockAdded(0)
+                .totalStock(quantity)
+                .totalStockAdded(quantity)
                 .lockedStock(0)
                 .build();
 

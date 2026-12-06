@@ -8,6 +8,8 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import static io.lettuce.core.pubsub.PubSubOutput.Type.message;
+
 
 public record ProductRequest(
 
@@ -22,7 +24,6 @@ public record ProductRequest(
         @DecimalMin(value = "0.01", message = "Price must be strictly greater than 0")
         BigDecimal price,
 
-        @NotNull(message = "Product status is required")
         ProductStatus status,
 
         @NotNull(message = "Please Mention the start time")
@@ -34,6 +35,14 @@ public record ProductRequest(
 
         @NotNull(message = "Max Item Per User cannot me empty")
         @Min(value = 1, message = "Max Item Per User should be greater then 0")
-        Integer maxItemPerUser
+        Integer maxItemPerUser,
+
+        @NotNull(message= "Sale Price should not be null!")
+        @Min(value = 1, message = "Sale Price should Be Atleast 1")
+        BigDecimal salePrice,
+
+        @NotNull(message= "Total Quantity should not be null!")
+        @Min(value = 0, message = "Total Quantity Cannot be negative")
+        Integer totalQuantity
 ) {}
 

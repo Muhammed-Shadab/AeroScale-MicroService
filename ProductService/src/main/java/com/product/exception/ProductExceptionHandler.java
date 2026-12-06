@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
-@RestControllerAdvice(basePackages = "com.miniProject.AeroScale.product")
+@RestControllerAdvice
 public class ProductExceptionHandler {
 
     // 1. Handle Product Not Found

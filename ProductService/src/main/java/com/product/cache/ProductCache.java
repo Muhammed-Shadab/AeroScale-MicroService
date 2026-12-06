@@ -24,7 +24,8 @@ public class ProductCache {
     private final InventoryClient inventoryClient;
 
     public boolean canCacheThisPage(Pageable pageable) {
-        return (pageable.getPageNumber() + 1) * pageable.getPageSize() <= maxPages;
+//        return (pageable.getPageNumber() + 1) * pageable.getPageSize() <= maxPages;
+        return false;
     }
 
 

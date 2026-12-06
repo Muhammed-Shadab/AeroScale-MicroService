@@ -16,13 +16,15 @@ import java.util.UUID;
 public class InventoryClient {
 
     private final RestClient restClient;
-    private String BaseUrl = "http://localhost:8080";
+    private String BaseUrl = "http://localhost:8084";
 
-    public void initializeInventory(UUID productId) {
+    public void initializeInventory(UUID productId,int quantity) {
         restClient.put()
-                .uri(BaseUrl + "/api/inv/initializeInventory/{productId}", productId)
+                .uri(BaseUrl + "/api/inv/initializeInventory/{productId}/{Quantity}", productId, quantity)
                 .retrieve()
                 .toBodilessEntity();
+
+        System.out.println("done");
     }
 
 

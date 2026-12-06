@@ -2,6 +2,7 @@ package com.product.entity;
 
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -57,6 +58,7 @@ public class Product {
 
     // sale ke dauran buyer jo price dega
     @Column(nullable = false, precision = 12, scale = 2)
+    @NotNull
     private BigDecimal salePrice;
 
     // is sale ke liye alag rakhi gayi units

@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
 
-@RestControllerAdvice(basePackages = "com.miniProject.AeroScale.Payment")
+@RestControllerAdvice
 public class PaymentExceptionHandler {
 
     @ExceptionHandler(com.payment.Exception.RazorPayOrderIdNotFound.class)

@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.*;
 
 @Service
@@ -37,14 +38,20 @@ public class ProductServiceImpl implements ProductService {
                 .description((request.description()))
                 .price(request.price())
                 .imageUrl(imageUrl)
-                .status(request.status())
+                .status(Product.ProductStatus.SCHEDULED)
                 .startTime(request.startTime())
                 .endTime(request.endTime())
                 .maxItemsPerUser(request.maxItemPerUser())
+                .salePrice(request.salePrice())
+                .totalQuantity(request.totalQuantity())
                 .build();
+
+        if(request.startTime().isBefore(Instant.now())) product.setStatus(Product.ProductStatus.ACTIVE);
+
         Product savedProduct = productRepository.save(product);
-        inventoryClient.initializeInventory(savedProduct.getId());
-        return ProductResponse.fromEntity(savedProduct, 0, 0);
+        inventoryClient.initializeInventory(savedProduct.getId(), request.totalQuantity());
+        List<Integer> stockMetadata = inventoryClient.getTotalStockThatAdded(List.of(savedProduct.getId())).get(0);
+        return ProductResponse.fromEntity(savedProduct, stockMetadata.get(0), stockMetadata.get(1));
     }
 
     @Override

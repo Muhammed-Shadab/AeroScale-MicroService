@@ -23,9 +23,9 @@ public class InventoryController {
         return inventoryService.getStock(productId);
     }
 
-    @PutMapping("/initializeInventory/{productId}")
-    public ResponseEntity<?> initializeInventory(@PathVariable UUID productId) {
-        inventoryService.initializeInventory(productId);
+    @PutMapping("/initializeInventory/{productId}/{Quantity}")
+    public ResponseEntity<?> initializeInventory(@PathVariable UUID productId, @PathVariable int Quantity) {
+        inventoryService.initializeInventory(productId, Quantity);
         return ResponseEntity.status(HttpStatus.CREATED).body("Inventory Updated Sucesfully Successfully");
     }
 
