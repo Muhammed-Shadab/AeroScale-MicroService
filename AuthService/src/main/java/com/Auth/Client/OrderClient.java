@@ -16,7 +16,7 @@ import java.util.UUID;
 public class OrderClient {
 
     private final RestClient restClient;
-    private String BaseUrl = "http://localhost:8080";
+    private String BaseUrl = "http://localhost:8083";
 
     public List<OrderItemResponse> getOrderItemsBetweenThisDuration(UUID id, Instant start, Instant end) {
         return restClient.get()

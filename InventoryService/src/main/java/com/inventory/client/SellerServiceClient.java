@@ -12,7 +12,7 @@ import java.util.List;
 public class SellerServiceClient {
 
     private final RestClient restClient;
-    private final String baseUrl = "http://localhost:8081";
+    private final String baseUrl = "http://localhost:8080";
 
     public void batchUpdateSellerMetrics(List<UpdateSellerMetricsRequest> updates) {
         restClient.put()

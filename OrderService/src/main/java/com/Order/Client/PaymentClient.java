@@ -15,7 +15,7 @@ import java.util.UUID;
 public class PaymentClient {
 
     private final RestClient restClient;
-    private final String base = "http://localhost:8084";
+    private final String base = "http://localhost:8085";
 
 
     public Map<UUID, String> getRzrPayOrderId(List<String> orderIds) {

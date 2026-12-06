@@ -13,7 +13,7 @@ import java.util.UUID;
 public class InventoryClient {
 
     private final RestClient restClient;
-    private String base = "http://localhost:8080";
+    private String base = "http://localhost:8084";
 
     public void updateStocks(ReserveStock stock) {
         restClient.post()

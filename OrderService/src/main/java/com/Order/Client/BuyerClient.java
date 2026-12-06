@@ -15,7 +15,7 @@ public class BuyerClient {
 
     private final RestClient restClient;
 
-    private final String base = "http://localhost:8081";
+    private final String base = "http://localhost:8080";
 
 
     public AddressInfo getBuyerAddressForCheckout(UUID shippingAddressId) {
