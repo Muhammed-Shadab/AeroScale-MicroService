@@ -1,6 +1,7 @@
 package com.product.cache;
 
 import com.product.Client.InventoryClient;
+import com.product.dto.response.CatalogResponse;
 import com.product.dto.response.ProductResponse;
 import com.product.entity.Product;
 import com.product.repository.ProductRepository;
@@ -9,9 +10,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 import static java.util.Collections.sort;
 
@@ -19,6 +18,7 @@ import static java.util.Collections.sort;
 @RequiredArgsConstructor
 public class ProductCache {
     private static final int maxPages = 40;
+    private static final int maxPagesForDashboard = 40;
 
     private final ProductRepository productRepository;
     private final InventoryClient inventoryClient;
@@ -26,6 +26,11 @@ public class ProductCache {
     public boolean canCacheThisPage(Pageable pageable) {
 //        return (pageable.getPageNumber() + 1) * pageable.getPageSize() <= maxPages;
         return false;
+    }
+
+    public boolean canCacheThisPageForDashBoard(Pageable pageable) {
+        return (pageable.getPageNumber() + 1) * pageable.getPageSize() <= maxPagesForDashboard;
+
     }
 
 
@@ -45,5 +50,29 @@ public class ProductCache {
         }
 
         return new ProductWindow(productResponseList, productResponseList.size());
+    }
+
+    @Cacheable(value = "Products:Metadata", key = "#status")
+    public ProductWindowForDashBoard loadForDashBoard(Pageable p, Product.ProductStatus status) {
+        Pageable pageable = PageRequest.of(0, maxPagesForDashboard, p.getSort());
+        Page<Product> productsPage = productRepository.findProductsByStatus(pageable, status);
+        int totalPages = productRepository.countProductsByStatus(status);
+
+        List<Product> productList = productsPage.getContent();
+        List<UUID> idx = new ArrayList<>();
+
+        for(Product pr: productList) {
+            idx.add(pr.getId());
+        }
+
+        List<List<Integer>> stocks = inventoryClient.getTotalStockThatAdded(idx);
+
+
+        List<CatalogResponse> productResponseList = new ArrayList<>();
+        for(int i=0;i<productList.size();i++) {
+            productResponseList.add(CatalogResponse.fromEntity(productList.get(i), stocks.get(i).get(0)));
+        }
+
+        return new ProductWindowForDashBoard(productResponseList, totalPages);
     }
 }

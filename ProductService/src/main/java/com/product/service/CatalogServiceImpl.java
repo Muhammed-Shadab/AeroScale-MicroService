@@ -2,6 +2,7 @@ package com.product.service;
 
 
 import com.product.Client.InventoryClient;
+import com.product.cache.ProductCache;
 import com.product.dto.request.CatalogQuery;
 import com.product.dto.response.CatalogResponse;
 import com.product.entity.Product;
@@ -11,7 +12,7 @@ import com.product.repository.ProductRepository;
 import com.product.repository.ProductSpecs;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -29,26 +30,34 @@ public class CatalogServiceImpl implements CatalogService {
 
     private final ProductRepository productRepository;
     private final InventoryClient inventoryClient;
+    private final ProductCache productCache;
 
 
 
     @Override
     @Transactional(readOnly = true)
-    public Page<CatalogResponse> searchProducts(CatalogQuery query, Pageable pageable) {
+    public Page<CatalogResponse> searchProducts(CatalogQuery query, Pageable pageable,Product.ProductStatus status) {
         Specification<Product> spec = ProductSpecs.withStatus(query.getStatus());
         if (query.getQ() != null && !query.getQ().isBlank()) spec = spec.and(ProductSpecs.textContains(query.getQ()));
-        if (query.getMinPrice() != null) spec = spec.and(ProductSpecs.priceAtLeast(query.getMinPrice()));
-        if (query.getMaxPrice() != null) spec = spec.and(ProductSpecs.priceAtMost(query.getMaxPrice()));
+        else if(productCache.canCacheThisPageForDashBoard(pageable)) {
+            return productCache.loadForDashBoard(pageable, status).slice(pageable);
+        }
 
+//        if (query.getMinPrice() != null) spec = spec.and(ProductSpecs.priceAtLeast(query.getMinPrice()));
+//        if (query.getMaxPrice() != null) spec = spec.and(ProductSpecs.priceAtMost(query.getMaxPrice()));
 
+        long totalRows = productRepository.countProductsByStatus(status);
         Page<Product> page = productRepository.findAll(spec, pageable);
         List<Product> products = page.getContent();
 
         Map<UUID, Integer> stock = stockFor(products);
-        Instant now = Instant.now();
+        List<CatalogResponse> response = new ArrayList<>();
 
-        return page.map(p -> CatalogResponse.fromEntity(p,
-                stock.getOrDefault(p.getId(), 0)));
+        for(Product p: products) {
+            response.add(CatalogResponse.fromEntity(p, stock.getOrDefault(p.getId(), 0)));
+        }
+
+        return new PageImpl<>(response, pageable, totalRows);
     }
 
     @Override

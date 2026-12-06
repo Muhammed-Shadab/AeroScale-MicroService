@@ -2,6 +2,7 @@ package com.product.controller;
 
 import com.product.dto.request.CatalogQuery;
 import com.product.dto.response.CatalogResponse;
+import com.product.entity.Product;
 import com.product.service.CatalogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -20,14 +21,14 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class CatalogController {
 
-    private static final Set<String> SORTABLE = Set.of("createdAt", "price", "name");
+    private static final Set<String> SORTABLE = Set.of("createdAt", "price", "name","startTime","endTime");
 
     private final CatalogService catalogService;
 
     @GetMapping
     public ResponseEntity<Page<CatalogResponse>> getActiveProducts(
             @ModelAttribute CatalogQuery query,
-            @PageableDefault(size = 12, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(size = 12, sort = "endTime", direction = Sort.Direction.DESC) Pageable pageable) {
 
         pageable.getSort().forEach(o -> {
             if (!SORTABLE.contains(o.getProperty()))
@@ -35,7 +36,7 @@ public class CatalogController {
         });
 
         return ResponseEntity.ok(catalogService.searchProducts(
-                query, pageable));
+                query, pageable, query.getStatus()));
     }
 
     @GetMapping("/{productId}")

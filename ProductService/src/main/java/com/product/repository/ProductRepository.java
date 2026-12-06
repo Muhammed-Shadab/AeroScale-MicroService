@@ -26,4 +26,17 @@ public interface ProductRepository extends JpaRepository<Product, UUID> , JpaSpe
     Page<Product> findByStatus(Product.ProductStatus status, Pageable pageable);
 
     boolean existsByIdAndSellerId(UUID id, UUID sellerId);
+
+
+    @Query("""
+        SELECT p FROM Product p
+        WHERE p.status = :status
+        """)
+    Page<Product> findProductsByStatus(Pageable pageable, Product.ProductStatus status);
+
+    @Query("""
+        SELECT COUNT(*) FROM Product p
+        WHERE p.status = :status
+    """)
+    int countProductsByStatus(Product.ProductStatus status);
 }
