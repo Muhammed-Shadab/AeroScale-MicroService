@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -39,4 +41,12 @@ public interface ProductRepository extends JpaRepository<Product, UUID> , JpaSpe
         WHERE p.status = :status
     """)
     int countProductsByStatus(Product.ProductStatus status);
+
+    @Query("""
+        SELECT p FROM Product p
+        WHERE p.startTime >= :now
+        AND p.startTime <= :to
+        AND p.status = :status
+    """)
+    List<Product> getAllProductsWithStartTimeInThisDuration(Instant now, Instant to, Product.ProductStatus status);
 }

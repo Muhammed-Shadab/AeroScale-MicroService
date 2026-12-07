@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -30,7 +31,7 @@ public class InventoryController {
     }
 
     @PostMapping("/getStockMetaData")
-    public ResponseEntity<List<List<Integer>>> getTotalStockThatAdded(@RequestBody List<UUID> productIdList) {
+    public ResponseEntity<Map<UUID, List<Integer>>> getTotalStockThatAdded(@RequestBody List<UUID> productIdList) {
         return ResponseEntity.status(HttpStatus.CREATED).body(inventoryService.getTotalStockThatAdded(productIdList));
     }
 

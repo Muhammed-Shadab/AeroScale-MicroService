@@ -71,10 +71,10 @@ public class CatalogServiceImpl implements CatalogService {
             throw new ProductNotFoundException("Product not found");
         }
 
-        List<List<Integer>> stock = inventoryClient.getTotalStockThatAdded(List.of(productId));
+        List<Integer> stock = inventoryClient.getTotalStockThatAdded(List.of(productId)).get(productId);
 
 
-        return CatalogResponse.fromEntity(product, stock.get(0).get(1));
+        return CatalogResponse.fromEntity(product, stock.get(1));
     }
 
 //    @Override
@@ -113,11 +113,11 @@ public class CatalogServiceImpl implements CatalogService {
         List<UUID> idx = products.stream().map(Product::getId).toList();
         if (idx.isEmpty()) return Map.of();
 
-        List<List<Integer>> stocks = inventoryClient.getTotalStockThatAdded(idx);
+        Map<UUID, List<Integer>> stocks = inventoryClient.getTotalStockThatAdded(idx);
 
         Map<UUID, Integer> map = new HashMap<>();
         for(int i=0;i<idx.size();i++) {
-            map.put(idx.get(i), stocks.get(i).get(1));
+            map.put(idx.get(i), stocks.get(idx.get(i)).get(1));
         }
 
         return map;

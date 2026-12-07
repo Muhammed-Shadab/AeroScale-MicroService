@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -28,12 +29,12 @@ public class InventoryClient {
     }
 
 
-    public List<List<Integer>> getTotalStockThatAdded(List<UUID> productId) {
+    public Map<UUID, List<Integer>> getTotalStockThatAdded(List<UUID> productId) {
         return restClient.post()
                 .uri(BaseUrl + "/api/inv/getStockMetaData")
                 .body(productId)
                 .retrieve()
-                .body(new ParameterizedTypeReference<List<List<Integer>>>() {});
+                .body(new ParameterizedTypeReference<Map<UUID, List<Integer>>>() {});
 
     }
 

@@ -50,16 +50,16 @@ public class ProductServiceImpl implements ProductService {
 
         Product savedProduct = productRepository.save(product);
         inventoryClient.initializeInventory(savedProduct.getId(), request.totalQuantity());
-        List<Integer> stockMetadata = inventoryClient.getTotalStockThatAdded(List.of(savedProduct.getId())).get(0);
-        return ProductResponse.fromEntity(savedProduct, stockMetadata.get(0), stockMetadata.get(1));
+
+        return ProductResponse.fromEntity(savedProduct, request.totalQuantity(), request.totalQuantity());
     }
 
     @Override
     @Transactional(readOnly = true)
     public ProductResponse getProductByIdAndSellerId(UUID productId, UUID sellerId) {
         Product product = fetchProduct(productId , sellerId);
-        List<List<Integer>> inventoryInfo = inventoryClient.getTotalStockThatAdded(List.of(productId));
-        return ProductResponse.fromEntity(product, inventoryInfo.get(0).get(0), inventoryInfo.get(0).get(1));
+        Map<UUID, List<Integer>> inventoryInfo = inventoryClient.getTotalStockThatAdded(List.of(productId));
+        return ProductResponse.fromEntity(product, inventoryInfo.get(productId).get(0), inventoryInfo.get(productId).get(1));
     }
 
     @Override
@@ -81,10 +81,12 @@ public class ProductServiceImpl implements ProductService {
         List<UUID> productIdsList = new ArrayList<>();
         for(Product product: productList) productIdsList.add(product.getId());
 
-        List<List<Integer>> inventoryInfo = inventoryClient.getTotalStockThatAdded(productIdsList);
+        Map<UUID, List<Integer>> inventoryInfo = inventoryClient.getTotalStockThatAdded(productIdsList);
         List<ProductResponse> productResponseList = new ArrayList<>();
         for(int i=0;i<productIdsList.size();i++) {
-            productResponseList.add(ProductResponse.fromEntity(productList.get(i), inventoryInfo.get(i).get(0), inventoryInfo.get(i).get(1)));
+            productResponseList.add(ProductResponse.fromEntity(productList.get(i),
+                    inventoryInfo.get(productIdsList.get(i)).get(0),
+                    inventoryInfo.get(productIdsList.get(i)).get(1)));
         }
         return productResponseList;
     }
@@ -120,8 +122,7 @@ public class ProductServiceImpl implements ProductService {
         if (imageUrl != null) product.setImageUrl(imageUrl); // agar new img ayegi toh hi updte wnra no update
 
         Product updatedProduct = productRepository.save(product);
-        List<List<Integer>> inventoryInfo = inventoryClient.getTotalStockThatAdded(List.of(productId));
-        return ProductResponse.fromEntity(updatedProduct, inventoryInfo.get(0).get(0), inventoryInfo.get(0).get(1));
+        return ProductResponse.fromEntity(updatedProduct, 0, 0);
     }
 
     @Override

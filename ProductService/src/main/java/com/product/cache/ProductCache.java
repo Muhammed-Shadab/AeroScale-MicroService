@@ -43,16 +43,18 @@ public class ProductCache {
         List<UUID> productIdsList = new ArrayList<>();
         for(Product product: productList) productIdsList.add(product.getId());
 
-        List<List<Integer>> inventoryInfo = inventoryClient.getTotalStockThatAdded(productIdsList);
+        Map<UUID, List<Integer>> inventoryInfo = inventoryClient.getTotalStockThatAdded(productIdsList);
         List<ProductResponse> productResponseList = new ArrayList<>();
         for(int i=0;i<productIdsList.size();i++) {
-            productResponseList.add(ProductResponse.fromEntity(productList.get(i), inventoryInfo.get(i).get(0), inventoryInfo.get(i).get(1)));
+            productResponseList.add(ProductResponse.fromEntity(productList.get(i),
+                    inventoryInfo.get(productIdsList.get(i)).get(0),
+                    inventoryInfo.get(productIdsList.get(i)).get(1)));
         }
 
         return new ProductWindow(productResponseList, productResponseList.size());
     }
 
-    @Cacheable(value = "Products:Metadata", key = "#status")
+    @Cacheable(value = "Product:Metadata", key = "#status")
     public ProductWindowForDashBoard loadForDashBoard(Pageable p, Product.ProductStatus status) {
         Pageable pageable = PageRequest.of(0, maxPagesForDashboard, p.getSort());
         Page<Product> productsPage = productRepository.findProductsByStatus(pageable, status);
@@ -65,12 +67,12 @@ public class ProductCache {
             idx.add(pr.getId());
         }
 
-        List<List<Integer>> stocks = inventoryClient.getTotalStockThatAdded(idx);
+        Map<UUID, List<Integer>> stocks = inventoryClient.getTotalStockThatAdded(idx);
 
 
         List<CatalogResponse> productResponseList = new ArrayList<>();
         for(int i=0;i<productList.size();i++) {
-            productResponseList.add(CatalogResponse.fromEntity(productList.get(i), stocks.get(i).get(0)));
+            productResponseList.add(CatalogResponse.fromEntity(productList.get(i), stocks.get(idx.get(i)).get(0)));
         }
 
         return new ProductWindowForDashBoard(productResponseList, totalPages);

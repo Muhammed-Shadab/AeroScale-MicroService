@@ -10,13 +10,11 @@ import java.time.Instant;
 import java.util.UUID;
 
 
-@Getter
-@Setter
+@Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "products")
 public class Product {
 
     @Id

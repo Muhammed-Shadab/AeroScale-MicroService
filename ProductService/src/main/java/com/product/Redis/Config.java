@@ -1,6 +1,7 @@
 package com.product.Redis;
 
 import com.product.cache.ProductWindowForDashBoard;
+import com.product.dto.response.ProductInfoForRedis;
 import lombok.AllArgsConstructor;
 
 import org.springframework.context.annotation.Bean;
@@ -8,10 +9,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-
-import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
-import org.springframework.data.redis.serializer.RedisSerializationContext;
-import org.springframework.data.redis.serializer.RedisSerializer;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.serializer.*;
 
 import java.time.Duration;
 import java.util.HashMap;
@@ -20,6 +19,33 @@ import java.util.Map;
 @Configuration
 @AllArgsConstructor
 public class Config {
+
+    @Bean
+    public RedisTemplate<String, ProductInfoForRedis> redisTemplate(
+            RedisConnectionFactory connectionFactory) {
+
+        RedisTemplate<String, ProductInfoForRedis> template = new RedisTemplate<>();
+
+        template.setConnectionFactory(connectionFactory);
+
+
+        template.setKeySerializer(new StringRedisSerializer());
+
+
+        RedisSerializer<ProductInfoForRedis> valueSerializer =
+                new JacksonJsonRedisSerializer<>(ProductInfoForRedis.class);
+
+        template.setValueSerializer(valueSerializer);
+
+
+        template.setHashKeySerializer(new StringRedisSerializer());
+        template.setHashValueSerializer(valueSerializer);
+
+        template.afterPropertiesSet();
+
+        return template;
+    }
+
 
     @Bean
     public RedisCacheManager getCacheManager(RedisConnectionFactory connectionFactory) {

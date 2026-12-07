@@ -293,8 +293,9 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    public List<List<Integer>> getTotalStockThatAdded(List<UUID> productIdList) {
-        List<List<Integer>> res = new ArrayList<>();
+    public Map<UUID, List<Integer>> getTotalStockThatAdded(List<UUID> productIdList) {
+        System.out.println(productIdList);
+        Map<UUID, List<Integer>> res = new HashMap<>();
 
         for(UUID id: productIdList) {
             Inventory inventory = inventoryRepository.findByProductId(id).
@@ -304,8 +305,11 @@ public class InventoryServiceImpl implements InventoryService {
             row.add(inventory.getTotalStockAdded());
             row.add(inventory.getAvailableStock());
 
-            res.add(row);
+            res.put(id, row);
+
+
         }
+        System.out.println(res);
         return res;
     }
 
