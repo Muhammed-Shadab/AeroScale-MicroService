@@ -34,7 +34,6 @@ public class ActivateProducts {
 
         Instant now = Instant.now();
         Instant to = now.plus(rate + 60000, ChronoUnit.MILLIS);
-
         List<Product> productList = productRepository.getAllProductsWithStartTimeInThisDuration(now, to, Product.ProductStatus.SCHEDULED);
 
         List<UUID> uuidList = productList.stream()
@@ -66,3 +65,5 @@ public class ActivateProducts {
     }
 
 }
+
+

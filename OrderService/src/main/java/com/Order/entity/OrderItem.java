@@ -46,8 +46,6 @@ public class OrderItem {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    @Column(nullable = false)
-    private Boolean isFlashSaleProduct = false;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)

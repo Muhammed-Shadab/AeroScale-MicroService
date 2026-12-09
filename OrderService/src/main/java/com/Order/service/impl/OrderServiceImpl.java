@@ -93,7 +93,7 @@ public class OrderServiceImpl implements OrderService {
 
         List<ProductIdAndStockToReserv> list = new ArrayList<>();
 
-        for(CartInfo cartItem: cartItems) {
+        for(CartInfo cartItem: cartItems){
             productIds.add(cartItem.getProductId().toString());
 
             list.add(new ProductIdAndStockToReserv(cartItem.getProductId(), cartItem.getItemCount()));
@@ -123,7 +123,6 @@ public class OrderServiceImpl implements OrderService {
                     .quantity(cartItem.getItemCount())
                     .unitPriceAtPurchase(unitPrice)
                     .subTotal(subTotal)
-                    .isFlashSaleProduct(false)
                     .build();
 
             order.addOrderItem(orderItem);
