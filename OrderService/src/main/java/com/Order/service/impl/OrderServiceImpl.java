@@ -58,9 +58,9 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // 2. Fetch Cart
-        List<CartInfo> cartItems = request.getCartInfoList();
+        CartInfo cartItem = request.getCartInfo();
 
-        if (cartItems == null || cartItems.isEmpty()) {
+        if (cartItem == null) {
             throw new EmptyCartException("Cannot place an order with an empty cart");
         }
 
@@ -89,15 +89,10 @@ public class OrderServiceImpl implements OrderService {
 
         BigDecimal calculatedTotal = BigDecimal.ZERO;
 
-        List<String> productIds = new ArrayList<>();
-
         List<ProductIdAndStockToReserv> list = new ArrayList<>();
 
-        for(CartInfo cartItem: cartItems){
-            productIds.add(cartItem.getProductId().toString());
+        list.add(new ProductIdAndStockToReserv(cartItem.getProductId(), cartItem.getItemCount()));
 
-            list.add(new ProductIdAndStockToReserv(cartItem.getProductId(), cartItem.getItemCount()));
-        }
 
         //here we are supppose to update the redis
         // and get the product info so that we can create the order items with seller id etc
@@ -110,23 +105,22 @@ public class OrderServiceImpl implements OrderService {
         //first publish the event a
         inventoryClient.updateStocks(reserveStock);
 
-        for (CartInfo cartItem : cartItems) {
 
-            BigDecimal unitPrice = cartItem.getPricePerItem();
+        BigDecimal unitPrice = cartItem.getPricePerItem();
 
-            BigDecimal subTotal = unitPrice.multiply(BigDecimal.valueOf(cartItem.getItemCount()));
+        BigDecimal subTotal = unitPrice.multiply(BigDecimal.valueOf(cartItem.getItemCount()));
 
-            calculatedTotal = calculatedTotal.add(subTotal);
+        calculatedTotal = calculatedTotal.add(subTotal);
 
-            OrderItem orderItem = OrderItem.builder()
-                    .productId(cartItem.getProductId())
-                    .quantity(cartItem.getItemCount())
-                    .unitPriceAtPurchase(unitPrice)
-                    .subTotal(subTotal)
-                    .build();
+        OrderItem orderItem = OrderItem.builder()
+                .productId(cartItem.getProductId())
+                .quantity(cartItem.getItemCount())
+                .unitPriceAtPurchase(unitPrice)
+                .subTotal(subTotal)
+                .build();
 
-            order.addOrderItem(orderItem);
-        }
+        order.addOrderItem(orderItem);
+
 
         order.setTotalAmount(calculatedTotal);
 

@@ -25,7 +25,7 @@ public class CheckoutRequest {
         @NotBlank(message = "Idempotency key is required to prevent duplicate orders")
         private String idempotencyKey;
 
-        private List<CartInfo> cartInfoList;
+        private CartInfo cartInfo;
 
         @NotNull(message = "RecipentName Cannot be Empty")
         private String RecipientName;
