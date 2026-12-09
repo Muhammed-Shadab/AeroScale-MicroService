@@ -21,10 +21,10 @@ import java.util.Map;
 public class Config {
 
     @Bean
-    public RedisTemplate<String, ProductInfoForRedis> redisTemplate(
+    public RedisTemplate<String, String> redisTemplate(
             RedisConnectionFactory connectionFactory) {
 
-        RedisTemplate<String, ProductInfoForRedis> template = new RedisTemplate<>();
+        RedisTemplate<String, String> template = new RedisTemplate<>();
 
         template.setConnectionFactory(connectionFactory);
 
@@ -32,14 +32,14 @@ public class Config {
         template.setKeySerializer(new StringRedisSerializer());
 
 
-        RedisSerializer<ProductInfoForRedis> valueSerializer =
-                new JacksonJsonRedisSerializer<>(ProductInfoForRedis.class);
+//        RedisSerializer<ProductInfoForRedis> valueSerializer =
+//                new JacksonJsonRedisSerializer<>(ProductInfoForRedis.class);
 
-        template.setValueSerializer(valueSerializer);
+        template.setValueSerializer(new StringRedisSerializer());
 
 
         template.setHashKeySerializer(new StringRedisSerializer());
-        template.setHashValueSerializer(valueSerializer);
+        template.setHashValueSerializer(new StringRedisSerializer());
 
         template.afterPropertiesSet();
 

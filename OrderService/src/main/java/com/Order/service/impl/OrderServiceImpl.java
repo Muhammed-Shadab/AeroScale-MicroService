@@ -10,10 +10,8 @@ import com.Order.dto.response.*;
 import com.Order.entity.OrderAddress;
 import com.Order.entity.OrderItem;
 import com.Order.entity.Orders;
-import com.Order.exception.EmptyCartException;
-import com.Order.exception.OrderNotAvailabe;
-import com.Order.exception.OrderValidationException;
-import com.Order.exception.ProductIsNotAvailable;
+import com.Order.entity.ReserveResponse;
+import com.Order.exception.*;
 import com.Order.repository.OrderItemRepository;
 import com.Order.repository.OrderRepository;
 import com.Order.service.OrderService;
@@ -45,6 +43,7 @@ public class OrderServiceImpl implements OrderService {
     private final ProductClient productClient;
     private final PaymentClient paymentClient;
     private final InventoryClient inventoryClient;
+    private final StockReservationService stockReservationService;
 
 
     @Override
@@ -97,6 +96,9 @@ public class OrderServiceImpl implements OrderService {
         //here we are supppose to update the redis
         // and get the product info so that we can create the order items with seller id etc
 
+        UUID sellerId = validateFromRedis(buyerId, cartItem.getProductId(), cartItem.getItemCount());
+
+
         ReserveStock reserveStock = ReserveStock.builder()
                 .productInfoList(list)
                 .orderId(orderId.toString())
@@ -116,6 +118,7 @@ public class OrderServiceImpl implements OrderService {
                 .productId(cartItem.getProductId())
                 .quantity(cartItem.getItemCount())
                 .unitPriceAtPurchase(unitPrice)
+                .sellerId(sellerId)
                 .subTotal(subTotal)
                 .build();
 
@@ -129,6 +132,13 @@ public class OrderServiceImpl implements OrderService {
 
         paymentClient.createRazorPayOrder(new OrderDetails(savedOrder.getId(), savedOrder.getTotalAmount()));
         return ResponseEntity.status(HttpStatus.CREATED).body(orderId.toString());
+    }
+
+    private UUID validateFromRedis(UUID buyerId, UUID productId, int itemCount) {
+        ReserveResponse redisResponse = stockReservationService.reserve(buyerId, productId, itemCount);
+
+        if(redisResponse.sellerId() == null) throw new RedisException("Error while Reserving stock in Redis " + redisResponse.status());
+        else return UUID.fromString(redisResponse.toString());
     }
 
     @Override

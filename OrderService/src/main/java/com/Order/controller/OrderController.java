@@ -5,7 +5,9 @@ import com.Order.dto.response.OrdersResponseOfBuyer;
 import com.Order.dto.response.SellerOrderResponse;
 import com.Order.entity.OrderItem;
 import com.Order.entity.Orders;
+import com.Order.entity.ReserveResponse;
 import com.Order.service.OrderService;
+import com.Order.service.impl.StockReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +29,7 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final StockReservationService stockReservationService;
 
     @PostMapping("/checkout")
     @PreAuthorize("hasRole('BUYER')")
@@ -89,7 +92,5 @@ public class OrderController {
         orderService.confirmOrder(orderId, buyerId);
         return ResponseEntity.ok().build();
     }
-
-
 
 }

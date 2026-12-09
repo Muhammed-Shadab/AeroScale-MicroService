@@ -26,7 +26,7 @@ public class ActivateProducts {
     private int rate;
 
     private final ProductRepository productRepository;
-    private final RedisTemplate<String, ProductInfoForRedis> redisTemplate;
+    private final RedisTemplate<String, String> redisTemplate;
     private final InventoryClient inventoryClient;
 
     @Scheduled(fixedRateString = "${schedular.activateProducts.time}")
@@ -43,23 +43,25 @@ public class ActivateProducts {
 
         Map<UUID, List<Integer>> stocksMetadata = inventoryClient.getTotalStockThatAdded(uuidList);
 
-
-        Map<String,ProductInfoForRedis> mapToStore = new HashMap<>();
+        Map<String,Map<String,String>> mapToStore = new HashMap<>();
 
 
         productList.forEach((Product p) -> {
-            var productInfo = ProductInfoForRedis.builder()
-                    .sellerId(p.getSellerId())
-                    .availableStock(stocksMetadata.get(p.getId()).get(1))
-                    .maxItemPerUser(p.getMaxItemsPerUser())
-                    .startTime(p.getStartTime())
-                    .endTime(p.getEndTime())
-                    .build();
 
-            mapToStore.put("Products" + p.getId(), productInfo);
+            Map<String, String> map = Map.of(
+                    "sellerId",       p.getSellerId().toString(),
+                    "availableStock", String.valueOf(stocksMetadata.get(p.getId()).get(1)),
+                    "maxItemPerUser", String.valueOf(p.getMaxItemsPerUser()),
+                    "startTime",      String.valueOf(p.getStartTime().toEpochMilli()),
+                    "endTime",        String.valueOf(p.getEndTime().toEpochMilli())
+            );
+
+            mapToStore.put("Products:" + p.getId(), map);
         });
 
-        if(!mapToStore.isEmpty()) redisTemplate.opsForValue().multiSet(mapToStore);
+        for(String m: mapToStore.keySet()) {
+            redisTemplate.opsForHash().putAll(m, mapToStore.get(m));
+        }
 
         log.debug("Added " + mapToStore.size() + " Records in the redis");
     }

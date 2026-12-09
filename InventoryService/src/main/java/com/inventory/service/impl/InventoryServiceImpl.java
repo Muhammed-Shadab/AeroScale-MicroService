@@ -294,7 +294,7 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     public Map<UUID, List<Integer>> getTotalStockThatAdded(List<UUID> productIdList) {
-        System.out.println(productIdList);
+
         Map<UUID, List<Integer>> res = new HashMap<>();
 
         for(UUID id: productIdList) {
@@ -309,7 +309,6 @@ public class InventoryServiceImpl implements InventoryService {
 
 
         }
-        System.out.println(res);
         return res;
     }
 
