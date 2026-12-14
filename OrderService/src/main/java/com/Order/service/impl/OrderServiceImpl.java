@@ -7,10 +7,7 @@ import com.Order.Client.ProductClient;
 import com.Order.dto.request.*;
 import com.Order.dto.response.*;
 
-import com.Order.entity.OrderAddress;
-import com.Order.entity.OrderItem;
-import com.Order.entity.Orders;
-import com.Order.entity.ReserveResponse;
+import com.Order.entity.*;
 import com.Order.exception.*;
 import com.Order.repository.OrderItemRepository;
 import com.Order.repository.OrderRepository;
@@ -128,6 +125,11 @@ public class OrderServiceImpl implements OrderService {
         order.setTotalAmount(calculatedTotal);
 
         // 6. Save the Order & Clear Cart
+        // Receipt PENDING -> ORDERED (with orderId). False aaya matlab deadline nikal gayi -> order mat bana.
+        if (!stockReservationService.markOrdered(buyerId, cartItem.getProductId(), orderId)) {
+            throw new RedisException("Reservation expired before order could be created");
+        }
+
         Orders savedOrder = orderRepository.save(order);
 
         paymentClient.createRazorPayOrder(new OrderDetails(savedOrder.getId(), savedOrder.getTotalAmount()));
@@ -135,10 +137,12 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private UUID validateFromRedis(UUID buyerId, UUID productId, int itemCount) {
-        ReserveResponse redisResponse = stockReservationService.reserve(buyerId, productId, itemCount);
+        ReserveResponse res = stockReservationService.reserve(buyerId, productId, itemCount);
 
-        if(redisResponse.sellerId() == null) throw new RedisException("Error while Reserving stock in Redis " + redisResponse.status());
-        else return UUID.fromString(redisResponse.toString());
+        if (res.status() != ReserveStatus.RESERVED) {
+            throw new RedisException("Error while Reserving stock in Redis " + res.status());
+        }
+        return res.sellerId();
     }
 
     @Override

@@ -1,0 +1,52 @@
+package com.Order.scheduler;
+
+import com.Order.entity.ReleaseResult;
+import com.Order.service.impl.StockReservationService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Har 1 sec ZSET dekhta hai: "kiska order-banne ka deadline nikal gaya?"
+ * Phir har expired entry ke liye releaseIfPending() bulata hai.
+ * Faisla (PENDING/ORDERED) Lua ke andar hota hai, yaha sirf loop + logging hai.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class ReservationExpiryWorker {
+
+    private static final int BATCH_SIZE = 100;   // ek tick mein max itne
+
+    private final StockReservationService reservationService;
+
+    @Scheduled(fixedDelayString = "${reservation.expiry.poll-ms:1000}")
+    public void releaseExpiredReservations() {
+        Set<String> expired = reservationService.findExpiredMembers(BATCH_SIZE);
+        if (expired == null || expired.isEmpty()) return;
+
+        for (String member : expired) {
+            try {
+                String[] parts = member.split(":", 2);      // "{userId}:{prodId}"
+                UUID userId = UUID.fromString(parts[0]);
+                UUID prodId = UUID.fromString(parts[1]);
+
+                ReleaseResult result = reservationService.releaseIfPending(userId, prodId);
+                log.info("Expiry {} -> {}", member, result);
+
+            } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException bad) {
+                // member ka format hi galat hai: retry se kuch nahi hoga, hata do
+                log.error("Bad ZSET member '{}', dropping it", member);
+                reservationService.dropMember(member);
+
+            } catch (Exception e) {
+                // Redis down / timeout: member ZSET mein hi rehta hai, agle tick pe dobara try hoga
+                log.error("Release failed for {}, will retry next tick", member, e);
+            }
+        }
+    }
+}
