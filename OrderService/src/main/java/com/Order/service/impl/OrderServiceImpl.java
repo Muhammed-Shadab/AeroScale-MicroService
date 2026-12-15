@@ -101,9 +101,6 @@ public class OrderServiceImpl implements OrderService {
                 .orderId(orderId.toString())
                 .build();
 
-        //first publish the event a
-        inventoryClient.updateStocks(reserveStock);
-
 
         BigDecimal unitPrice = cartItem.getPricePerItem();
 
@@ -124,15 +121,22 @@ public class OrderServiceImpl implements OrderService {
 
         order.setTotalAmount(calculatedTotal);
 
-        // 6. Save the Order & Clear Cart
-        // Receipt PENDING -> ORDERED (with orderId). False aaya matlab deadline nikal gayi -> order mat bana.
-        if (!stockReservationService.markOrdered(buyerId, cartItem.getProductId(), orderId)) {
-            throw new RedisException("Reservation expired before order could be created");
-        }
-
         Orders savedOrder = orderRepository.save(order);
 
-        paymentClient.createRazorPayOrder(new OrderDetails(savedOrder.getId(), savedOrder.getTotalAmount()));
+        //first publish the event a
+
+        inventoryClient.updateStocks(reserveStock);
+
+
+        // 6. Save the Order & Clear Cart
+        // Receipt PENDING -> ORDERED (with orderId). False aaya matlab deadline nikal gayi -> order mat bana.
+//        if (!stockReservationService.markOrdered(buyerId, cartItem.getProductId(), orderId)) {
+//            throw new RedisException("Reservation expired before order could be created");
+//        }
+
+
+
+//        paymentClient.createRazorPayOrder(new OrderDetails(savedOrder.getId(), savedOrder.getTotalAmount()));
         return ResponseEntity.status(HttpStatus.CREATED).body(orderId.toString());
     }
 

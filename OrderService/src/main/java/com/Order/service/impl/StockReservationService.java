@@ -66,8 +66,8 @@ public class StockReservationService {
     // =====================================================================
     public ReserveResponse reserve(UUID userId, UUID prodId, int qty) {
         long now       = Instant.now().toEpochMilli();
-        long deadline  = now + orderWindowSeconds * 1000;
-        long safetyTtl = receiptTtlSeconds;
+        long zSetDeadLine  = now + orderWindowSeconds * 1000;
+        long reciptDeadline = receiptTtlSeconds;
 
         List<String> keys = List.of(
                 PRODUCT_PREFIX + prodId,
@@ -80,8 +80,8 @@ public class StockReservationService {
                 keys,
                 String.valueOf(qty),
                 String.valueOf(now),
-                String.valueOf(deadline),
-                String.valueOf(safetyTtl),
+                String.valueOf(zSetDeadLine),
+                String.valueOf(reciptDeadline),
                 member(userId, prodId)
         );
 

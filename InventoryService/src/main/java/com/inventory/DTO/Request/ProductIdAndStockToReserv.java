@@ -15,10 +15,6 @@ import java.util.UUID;
 @Data
 @Builder
 public class ProductIdAndStockToReserv {
-    @NotNull(message = "product Id Cannot Be null")
-    private UUID productId;
 
-    @Min(value = 1, message = "Product Stock Should be Greater Then zero")
-    private int stock;
 
 }

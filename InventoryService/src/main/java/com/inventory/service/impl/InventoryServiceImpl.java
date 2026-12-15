@@ -42,54 +42,50 @@ public class InventoryServiceImpl implements InventoryService {
     @Transactional
     public void reserveStock(ReserveStock stocks) {
 
-        if (stocks == null || stocks.getProductInfoList() == null || stocks.getProductInfoList().isEmpty()) {
+        if (stocks == null) {
             throw new IllegalArgumentException("Reservation request or product list cannot be empty");
         }
 
         UUID orderId = UUID.fromString(stocks.getOrderId());
-        List<ProductIdAndStockToReserv> items = stocks.getProductInfoList();
 
-        for(ProductIdAndStockToReserv item: items) {
 
-            if (item.getStock() <= 0) {
-                throw new IllegalArgumentException("Quantity must be greater than zero for product: " + item.getProductId());
+        if (stocks.getStock() <= 0) {
+            throw new IllegalArgumentException("Quantity must be greater than zero for product: " + stocks.getProductId());
+        }
+        // 1.checking if already done or not..idempotency
+        Optional<InventoryReservation> existing = reservationRepository
+                .findByOrderIdAndProductId(orderId, stocks.getProductId());
+
+        if (existing.isPresent()) {
+            if (existing.get().getStatus() == InventoryReservation.ReservationStatus.PENDING) {
+                log.info("Stock already reserved for order: {} and product: {}", orderId, stocks.getProductId());
+                return; // Already locked for this order, skip locking again
+            } else {
+                throw new IllegalStateException("Reservation already exists with status: " + existing.get().getStatus());
             }
-            // 1.checking if already done or not..idempotency
-            Optional<InventoryReservation> existing = reservationRepository
-                    .findByOrderIdAndProductId(orderId, item.getProductId());
+        }
+        // 2. Fetch inventory
+        Inventory inventory = inventoryRepository.findByProductId(stocks.getProductId())
+                .orElseThrow(() -> new ProductIsNotAvailable("Product not found in inventory: " + stocks.getProductId()));
 
-            if (existing.isPresent()) {
-                if (existing.get().getStatus() == InventoryReservation.ReservationStatus.PENDING) {
-                    log.info("Stock already reserved for order: {} and product: {}", orderId, item.getProductId());
-                    continue; // Already locked for this order, skip locking again
-                } else {
-                    throw new IllegalStateException("Reservation already exists with status: " + existing.get().getStatus());
-                }
-            }
-            // 2. Fetch inventory
-            Inventory inventory = inventoryRepository.findByProductId(item.getProductId())
-                    .orElseThrow(() -> new ProductIsNotAvailable("Product not found in inventory: " + item.getProductId()));
-
-            // 3. Availability Check
-            if (inventory.getAvailableStock() < item.getStock()) {
-                throw new IllegalStateException("Insufficient available stock for product: " + item.getProductId());
-            }
-
-            // 4. Lock the stock
-            inventory.setLockedStock(inventory.getLockedStock() + item.getStock());
-
-            // 5. Create reservation record
-            InventoryReservation reservation = InventoryReservation.builder()
-                    .productId(item.getProductId())
-                    .orderId(orderId)
-                    .quantityLocked(item.getStock())
-                    .status(InventoryReservation.ReservationStatus.PENDING)
-                    .expiresAt(Instant.now().plus(LOCK_TIMEOUT_MINUTES, ChronoUnit.MINUTES))
-                    .build();
-
-            reservationRepository.save(reservation);
+        // 3. Availability Check
+        if (inventory.getAvailableStock() < stocks.getStock()) {
+            throw new IllegalStateException("Insufficient available stock for product: " + stocks.getProductId());
         }
 
+        // 4. Lock the stock
+        inventory.setLockedStock(inventory.getLockedStock() + stocks.getStock());
+
+        // 5. Create reservation record
+        InventoryReservation reservation = InventoryReservation.builder()
+                .productId(stocks.getProductId())
+                .orderId(orderId)
+                .quantityLocked(stocks.getStock())
+                .status(InventoryReservation.ReservationStatus.PENDING)
+                .expiresAt(Instant.now().plus(LOCK_TIMEOUT_MINUTES, ChronoUnit.MINUTES))
+                .build();
+
+        reservationRepository.save(reservation);
     }
 
     @Override
