@@ -113,8 +113,7 @@ public class StockReservationService {
     public boolean markOrdered(UUID userId, UUID prodId, UUID orderId) {
         Long r = redis.execute(
                 markOrderedScript,
-                List.of(receiptKey(userId, prodId, orderId)),
-                orderId.toString()
+                List.of(receiptKey(userId, prodId, orderId))
         );
         return r != null && (r == 1L || r == 2L);   // 2 = same orderId ka duplicate call, OK
     }
@@ -124,8 +123,8 @@ public class StockReservationService {
     // =====================================================================
 
     // ZSET WORKER ke liye: sirf PENDING (order bana hi nahi) ho tabhi release.
-    public ReleaseResult releaseIfPending(UUID userId, UUID prodId) {
-        return runRelease(userId, prodId, "PENDING_ONLY", "");
+    public ReleaseResult releaseIfPending(UUID userId, UUID prodId,UUID orderId) {
+        return runRelease(userId, prodId, "PENDING_ONLY", orderId.toString());
     }
 
     // DB RECONCILER / USER CANCEL ke liye: DB order ko EXPIRED/CANCELLED kar chuka hai,
@@ -138,7 +137,7 @@ public class StockReservationService {
         Long r = redis.execute(
                 releaseScript,
                 List.of(PRODUCT_PREFIX + prodId, receiptKey(userId, prodId, UUID.fromString(orderId)), DEADLINE_ZSET),
-                member(userId, prodId, UUID.fromString(orderId)), mode, orderId
+                member(userId, prodId, UUID.fromString(orderId)), mode
         );
 
         if (r == null) return ReleaseResult.ALREADY_GONE;

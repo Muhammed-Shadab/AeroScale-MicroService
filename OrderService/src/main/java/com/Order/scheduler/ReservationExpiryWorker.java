@@ -31,11 +31,12 @@ public class ReservationExpiryWorker {
 
         for (String member : expired) {
             try {
-                String[] parts = member.split(":", 2);      // "{userId}:{prodId}"
+                String[] parts = member.split(":", 3);      // "{userId}:{prodId}:{orderId}"
                 UUID userId = UUID.fromString(parts[0]);
                 UUID prodId = UUID.fromString(parts[1]);
+                UUID orderId = UUID.fromString(parts[1]);
 
-                ReleaseResult result = reservationService.releaseIfPending(userId, prodId);
+                ReleaseResult result = reservationService.releaseIfPending(userId, prodId,orderId);
                 log.info("Expiry {} -> {}", member, result);
 
             } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException bad) {
