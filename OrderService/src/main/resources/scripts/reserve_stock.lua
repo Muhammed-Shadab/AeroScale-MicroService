@@ -2,14 +2,14 @@
 -- reserve_stock.lua  :  "seat" lene ki atomic koshish
 -- ============================================================
 -- KEYS[1] = Products:{prodId}               (HASH)  -> product ka live stock + sale window
--- KEYS[2] = reservation:{userId}:{prodId}   (HASH)  -> RECEIPT (ab string nahi, hash hai)
--- KEYS[3] = reservation:deadlines           (ZSET)  -> member = "{userId}:{prodId}", score = deadlineMs
+-- KEYS[2] = reservation:{userId}:{prodId}:{orderId}  (HASH)  -> RECEIPT (ab string nahi, hash hai)
+-- KEYS[3] = reservation:deadlines          (ZSET)  -> member = "{userId}:{prodId}", score = deadlineMs
 --
 -- ARGV[1] = stockToReserve
 -- ARGV[2] = nowMillis
 -- ARGV[3] = deadlineMillis  (ORDER BANNE ka last time = now + 60..90s. Payment window nahi!)
 -- ARGV[4] = receiptTtlSec   (safety net; payment window se LAMBA hona chahiye, nahi to ORDERED receipt beech mein mar jayegi)
--- ARGV[5] = zsetMember
+-- ARGV[5] = zsetMember     {userId}:{prodId}:{orderId}
 
 local info = redis.call('HMGET', KEYS[1],
     'sellerId', 'availableStock', 'maxItemPerUser', 'startTime', 'endTime')

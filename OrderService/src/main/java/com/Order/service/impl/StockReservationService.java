@@ -53,25 +53,25 @@ public class StockReservationService {
         return script;
     }
 
-    private static String member(UUID userId, UUID prodId) {
-        return userId + ":" + prodId;   // UUID mein ':' nahi hota, to baad mein safely split ho jayega
+    private static String member(UUID userId, UUID prodId,UUID orderId) {
+        return userId + ":" + prodId + ":" + orderId;   // UUID mein ':' nahi hota, to baad mein safely split ho jayega
     }
 
-    private static String receiptKey(UUID userId, UUID prodId) {
-        return RECEIPT_PREFIX + userId + ":" + prodId;
+    private static String receiptKey(UUID userId, UUID prodId,UUID orderId) {
+        return RECEIPT_PREFIX + userId + ":" + prodId + ":" + orderId;
     }
 
     // =====================================================================
     // 1) RESERVE: seat lo (stock ghatao + PENDING receipt + deadline ZSET entry)
     // =====================================================================
-    public ReserveResponse reserve(UUID userId, UUID prodId, int qty) {
+    public ReserveResponse reserve(UUID userId, UUID prodId, int qty,UUID orderId) {
         long now       = Instant.now().toEpochMilli();
         long zSetDeadLine  = now + orderWindowSeconds * 1000;
         long reciptDeadline = receiptTtlSeconds;
 
         List<String> keys = List.of(
                 PRODUCT_PREFIX + prodId,
-                receiptKey(userId, prodId),
+                receiptKey(userId, prodId, orderId),
                 DEADLINE_ZSET
         );
 
@@ -82,7 +82,7 @@ public class StockReservationService {
                 String.valueOf(now),
                 String.valueOf(zSetDeadLine),
                 String.valueOf(reciptDeadline),
-                member(userId, prodId)
+                member(userId, prodId,orderId)
         );
 
         if (res == null || res.isEmpty()) {
@@ -113,7 +113,7 @@ public class StockReservationService {
     public boolean markOrdered(UUID userId, UUID prodId, UUID orderId) {
         Long r = redis.execute(
                 markOrderedScript,
-                List.of(receiptKey(userId, prodId)),
+                List.of(receiptKey(userId, prodId, orderId)),
                 orderId.toString()
         );
         return r != null && (r == 1L || r == 2L);   // 2 = same orderId ka duplicate call, OK
@@ -137,8 +137,8 @@ public class StockReservationService {
     private ReleaseResult runRelease(UUID userId, UUID prodId, String mode, String orderId) {
         Long r = redis.execute(
                 releaseScript,
-                List.of(PRODUCT_PREFIX + prodId, receiptKey(userId, prodId), DEADLINE_ZSET),
-                member(userId, prodId), mode, orderId
+                List.of(PRODUCT_PREFIX + prodId, receiptKey(userId, prodId, UUID.fromString(orderId)), DEADLINE_ZSET),
+                member(userId, prodId, UUID.fromString(orderId)), mode, orderId
         );
 
         if (r == null) return ReleaseResult.ALREADY_GONE;

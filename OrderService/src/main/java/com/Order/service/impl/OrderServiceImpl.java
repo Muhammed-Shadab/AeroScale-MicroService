@@ -93,7 +93,7 @@ public class OrderServiceImpl implements OrderService {
         //here we are supppose to update the redis
         // and get the product info so that we can create the order items with seller id etc
 
-        UUID sellerId = validateFromRedis(buyerId, cartItem.getProductId(), cartItem.getItemCount());
+        UUID sellerId = validateFromRedis(buyerId, cartItem.getProductId(), cartItem.getItemCount(),orderId);
 
 
         ReserveStock reserveStock = ReserveStock.builder()
@@ -140,8 +140,8 @@ public class OrderServiceImpl implements OrderService {
         return ResponseEntity.status(HttpStatus.CREATED).body(orderId.toString());
     }
 
-    private UUID validateFromRedis(UUID buyerId, UUID productId, int itemCount) {
-        ReserveResponse res = stockReservationService.reserve(buyerId, productId, itemCount);
+    private UUID validateFromRedis(UUID buyerId, UUID productId, int itemCount,UUID orderId) {
+        ReserveResponse res = stockReservationService.reserve(buyerId, productId, itemCount,orderId);
 
         if (res.status() != ReserveStatus.RESERVED) {
             throw new RedisException("Error while Reserving stock in Redis " + res.status());
