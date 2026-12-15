@@ -128,11 +128,11 @@ public class OrderServiceImpl implements OrderService {
         inventoryClient.updateStocks(reserveStock);
 
 
-         6. Save the Order & Clear Cart
-         Receipt PENDING -> ORDERED (with orderId). False aaya matlab deadline nikal gayi -> order mat bana.
-        if (!stockReservationService.markOrdered(buyerId, cartItem.getProductId(), orderId)) {
-            throw new RedisException("Reservation expired before order could be created");
-        }
+//         6. Save the Order & Clear Cart
+//         Receipt PENDING -> ORDERED (with orderId). False aaya matlab deadline nikal gayi -> order mat bana.
+//        if (!stockReservationService.markOrdered(buyerId, cartItem.getProductId(), orderId)) {
+//            throw new RedisException("Reservation expired before order could be created");
+//        }
 
 
 

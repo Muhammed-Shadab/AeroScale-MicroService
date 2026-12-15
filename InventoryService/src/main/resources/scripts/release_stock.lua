@@ -34,11 +34,11 @@ if mode == 'PENDING_ONLY' then
         redis.call('HINCRBY', KEYS[1], 'availableStock', qty)
         redis.call('DEL', KEYS[2])
         redis.call('ZREM', KEYS[3], member)
-        return 1
+        return -1
     end
     -- ORDERED ho chuka hai -> stock ko haath mat lagao, sirf ZSET se hatao
     redis.call('ZREM', KEYS[3], member)
-    return 2
+    return qty
 end
 
 -- 2) DB Reconciler / User Cancel: ORDERED se bhi release hoga,
@@ -47,7 +47,7 @@ if mode == 'FORCE' then
     redis.call('HINCRBY', KEYS[1], 'availableStock', qty)
     redis.call('DEL', KEYS[2])
     redis.call('ZREM', KEYS[3], member)
-    return 1
+    return -1
 end
 
 return 0
