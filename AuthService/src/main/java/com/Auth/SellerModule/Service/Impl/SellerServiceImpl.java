@@ -79,7 +79,6 @@ public class SellerServiceImpl implements SellerService {
         Instant start = end.minus(days, ChronoUnit.DAYS);
 
         List<OrderItemResponse> orderItemList = orderClient.getOrderItemsBetweenThisDuration(id, start, end);
-        System.out.println("fine");
         List<OrderItemResponse> prevOrderItems = orderClient.getOrderItemsBetweenThisDuration(id, start.minus(days+1, ChronoUnit.DAYS), start.minus(1, ChronoUnit.DAYS));
 
         durationSnapShot snapShot1 = statusOfDuration(orderItemList);

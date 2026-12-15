@@ -125,7 +125,7 @@ public class OrderServiceImpl implements OrderService {
 
         //first publish the event a
 
-        inventoryClient.updateStocks(reserveStock);
+//        inventoryClient.updateStocks(reserveStock);
 
 
 //         6. Save the Order & Clear Cart

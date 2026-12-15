@@ -2,7 +2,7 @@ package com.inventory.service.impl;
 
 
 import com.inventory.DTO.ProductBatchInfo;
-import com.inventory.DTO.Request.ProductIdAndStockToReserv;
+
 import com.inventory.DTO.Request.ReserveStock;
 import com.inventory.DTO.UpdateSellerMetricsRequest;
 import com.inventory.client.ProductServiceClient;
@@ -302,9 +302,8 @@ public class InventoryServiceImpl implements InventoryService {
             row.add(inventory.getAvailableStock());
 
             res.put(id, row);
-
-
         }
+
         return res;
     }
 

@@ -25,13 +25,6 @@ public class StockReservationService {
     private static final String RECEIPT_PREFIX = "reservation:";          // reservation:{userId}:{prodId}
     private static final String DEADLINE_ZSET  = "reservation:deadlines"; // member={userId}:{prodId}
 
-    // ZSET deadline: order banne ke liye itna time (60-90s). Isse zyada laga -> seat wapas.
-    @Value("${reservation.order-window-seconds:90}")
-    private long orderWindowSeconds;
-
-    // Receipt ka safety TTL. PAYMENT window se bada rakho (ORDERED receipt payment tak zinda chahiye)
-    @Value("${reservation.receipt-ttl-seconds:7200}")
-    private long receiptTtlSeconds;
 
     private final StringRedisTemplate redis;
     private final DefaultRedisScript<Long> markOrderedScript;
@@ -94,6 +87,7 @@ public class StockReservationService {
                 List.of(PRODUCT_PREFIX + prodId, receiptKey(userId, prodId, UUID.fromString(orderId)), DEADLINE_ZSET),
                 member(userId, prodId, UUID.fromString(orderId)), mode
         );
+
 
         if (r == null) throw new RedisException("Connection with redis failed");
         return r.intValue();

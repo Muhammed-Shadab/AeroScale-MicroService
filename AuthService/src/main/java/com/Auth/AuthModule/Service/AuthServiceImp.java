@@ -83,7 +83,6 @@ public class AuthServiceImp implements AuthServiceInterface {
             sellerRepository.save(seller);
 
         }
-        //System.out.println("fin");
         return generateTokenPair(user, "registration", null);
 
     }

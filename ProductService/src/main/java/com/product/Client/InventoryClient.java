@@ -25,7 +25,6 @@ public class InventoryClient {
                 .retrieve()
                 .toBodilessEntity();
 
-        System.out.println("done");
     }
 
 

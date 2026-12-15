@@ -66,7 +66,7 @@ public class StockReservationService {
     // =====================================================================
     public ReserveResponse reserve(UUID userId, UUID prodId, int qty,UUID orderId) {
         long now       = Instant.now().toEpochMilli();
-        long zSetDeadLine  = now + orderWindowSeconds * 1000;
+        long zSetDeadLine  = now + orderWindowSeconds * 1000L;
         long reciptDeadline = receiptTtlSeconds;
 
         List<String> keys = List.of(

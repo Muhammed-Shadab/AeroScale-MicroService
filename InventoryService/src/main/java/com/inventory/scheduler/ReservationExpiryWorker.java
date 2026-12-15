@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,6 +31,7 @@ public class ReservationExpiryWorker {
     @Scheduled(fixedDelayString = "${reservation.expiry.poll-ms:1000}")
     public void releaseExpiredReservations() {
         Set<String> expired = reservationService.findExpiredMembers(BATCH_SIZE);
+
         if (expired == null || expired.isEmpty()) return;
 
         for (String member : expired) {
@@ -37,7 +39,7 @@ public class ReservationExpiryWorker {
                 String[] parts = member.split(":", 3);      // "{userId}:{prodId}:{orderId}"
                 UUID userId = UUID.fromString(parts[0]);
                 UUID prodId = UUID.fromString(parts[1]);
-                UUID orderId = UUID.fromString(parts[1]);
+                UUID orderId = UUID.fromString(parts[2]);
 
                 Integer result = reservationService.releaseIfPending(userId, prodId,orderId);
                 log.info("Expiry {} -> {}", member, result);

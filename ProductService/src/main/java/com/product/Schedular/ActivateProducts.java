@@ -41,29 +41,35 @@ public class ActivateProducts {
                 .toList();
 
 
-        Map<UUID, List<Integer>> stocksMetadata = inventoryClient.getTotalStockThatAdded(uuidList);
+        if(!uuidList.isEmpty()) {
+            Map<UUID, List<Integer>> stocksMetadata = inventoryClient.getTotalStockThatAdded(uuidList);
 
-        Map<String,Map<String,String>> mapToStore = new HashMap<>();
+            Map<String,Map<String,String>> mapToStore = new HashMap<>();
 
 
-        productList.forEach((Product p) -> {
+            productList.forEach((Product p) -> {
 
-            Map<String, String> map = Map.of(
-                    "sellerId",       p.getSellerId().toString(),
-                    "availableStock", String.valueOf(stocksMetadata.get(p.getId()).get(1)),
-                    "maxItemPerUser", String.valueOf(p.getMaxItemsPerUser()),
-                    "startTime",      String.valueOf(p.getStartTime().toEpochMilli()),
-                    "endTime",        String.valueOf(p.getEndTime().toEpochMilli())
-            );
+                Map<String, String> map = Map.of(
+                        "sellerId",       p.getSellerId().toString(),
+                        "availableStock", String.valueOf(stocksMetadata.get(p.getId()).get(1)),
+                        "maxItemPerUser", String.valueOf(p.getMaxItemsPerUser()),
+                        "startTime",      String.valueOf(p.getStartTime().toEpochMilli()),
+                        "endTime",        String.valueOf(p.getEndTime().toEpochMilli())
+                );
 
-            mapToStore.put("Products:" + p.getId(), map);
-        });
+                mapToStore.put("Products:" + p.getId(), map);
+            });
 
-        for(String m: mapToStore.keySet()) {
-            redisTemplate.opsForHash().putAll(m, mapToStore.get(m));
+            for(String m: mapToStore.keySet()) {
+                redisTemplate.opsForHash().putAll(m, mapToStore.get(m));
+            }
+            log.debug("Added " + mapToStore.size() + " Records in the redis");
+
         }
 
-        log.debug("Added " + mapToStore.size() + " Records in the redis");
+
+
+
     }
 
 }
