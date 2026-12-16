@@ -1,7 +1,7 @@
 -- ============================================================
 -- mark_ordered.lua : receipt PENDING -> ORDERED (compare-and-set + orderId bind)
 -- ============================================================
--- KEYS[1] = reservation:{userId}:{prodId}:{orderId}   (HASH, receipt)
+-- KEYS[1] = reservation:{orderId}   (HASH, receipt)
 --
 -- Return:
 --   1 = PENDING tha, ab ORDERED + orderId save ho gaya (order bana sakte ho)

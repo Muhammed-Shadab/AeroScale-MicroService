@@ -24,7 +24,7 @@ public class InventoryClient {
     }
 
     public void releaseStock(UUID orderId) {
-        restClient.delete()
+        restClient.put()
                 .uri(base + "/api/inv/releaseStock/{orderId}", orderId)
                 .retrieve()
                 .toBodilessEntity();

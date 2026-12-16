@@ -22,8 +22,8 @@ public class StockReservationService {
 
     // ---- Redis keys (ProductService "Products:{id}" hi likhta hai, wahi naam rakha) ----
     private static final String PRODUCT_PREFIX = "Products:";
-    private static final String RECEIPT_PREFIX = "reservation:";          // reservation:{userId}:{prodId}
-    private static final String DEADLINE_ZSET  = "reservation:deadlines"; // member={userId}:{prodId}
+    private static final String RECEIPT_PREFIX = "reservation:";
+    private static final String DEADLINE_ZSET  = "reservation:deadlines";
 
 
     private final StringRedisTemplate redis;
@@ -43,12 +43,12 @@ public class StockReservationService {
         return script;
     }
 
-    private static String member(UUID userId, UUID prodId,UUID orderId) {
-        return userId + ":" + prodId + ":" + orderId;   // UUID mein ':' nahi hota, to baad mein safely split ho jayega
+    private static String member(UUID orderId) {
+        return orderId.toString();
     }
 
-    private static String receiptKey(UUID userId, UUID prodId,UUID orderId) {
-        return RECEIPT_PREFIX + userId + ":" + prodId + ":" + orderId;
+    private static String receiptKey(UUID orderId) {
+        return RECEIPT_PREFIX  + orderId;
     }
 
 
@@ -58,12 +58,14 @@ public class StockReservationService {
     //    true  = order bana sakte ho
     //    false = seat gayi (worker release kar chuka) -> order MAT banao
     // =====================================================================
-    public boolean markOrdered(UUID userId, UUID prodId, UUID orderId) {
+    public boolean markOrdered( UUID orderId) {
         Long r = redis.execute(
                 markOrderedScript,
-                List.of(receiptKey(userId, prodId, orderId))
+                List.of(receiptKey(orderId))
         );
-        return r != null && (r == 1L || r == 2L);   // 2 = same orderId ka duplicate call, OK
+        if(r == null) throw new RedisException("There is Some Error while communicating with redis server");
+        else if(r == 0) throw  new RedisException("Recipt Not Found");
+        return true;
     }
 
     // =====================================================================
@@ -71,21 +73,20 @@ public class StockReservationService {
     // =====================================================================
 
     // ZSET WORKER ke liye: sirf PENDING (order bana hi nahi) ho tabhi release.
-    public Integer releaseIfPending(UUID userId, UUID prodId, UUID orderId) {
-        return runRelease(userId, prodId, "PENDING_ONLY", orderId.toString());
+    public Integer releaseIfPending(UUID orderId) {
+        return runRelease("PENDING_ONLY", orderId.toString());
     }
 
     // DB RECONCILER / USER CANCEL ke liye: DB order ko EXPIRED/CANCELLED kar chuka hai,
-    // ab Redis follow kare. ORDERED se bhi release hoga, par receipt isi orderId ki ho tabhi.
-    public Integer releaseForOrder(UUID userId, UUID prodId, UUID orderId) {
-        return runRelease(userId, prodId, "FORCE", orderId.toString());
+    public Integer releaseForOrder(UUID orderId) {
+        return runRelease("FORCE", orderId.toString());
     }
 
-    private Integer runRelease(UUID userId, UUID prodId, String mode, String orderId) {
+    private Integer runRelease( String mode, String orderId) {
         Long r = redis.execute(
                 releaseScript,
-                List.of(PRODUCT_PREFIX + prodId, receiptKey(userId, prodId, UUID.fromString(orderId)), DEADLINE_ZSET),
-                member(userId, prodId, UUID.fromString(orderId)), mode
+                List.of(PRODUCT_PREFIX , receiptKey(UUID.fromString(orderId)), DEADLINE_ZSET),
+                member(UUID.fromString(orderId)), mode
         );
 
 

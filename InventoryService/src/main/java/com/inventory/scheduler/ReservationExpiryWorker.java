@@ -36,20 +36,14 @@ public class ReservationExpiryWorker {
 
         for (String member : expired) {
             try {
-                String[] parts = member.split(":", 3);      // "{userId}:{prodId}:{orderId}"
-                UUID userId = UUID.fromString(parts[0]);
-                UUID prodId = UUID.fromString(parts[1]);
-                UUID orderId = UUID.fromString(parts[2]);
+                UUID orderId = UUID.fromString(member);
 
-                Integer result = reservationService.releaseIfPending(userId, prodId,orderId);
+                Integer result = reservationService.releaseIfPending(orderId);
                 log.info("Expiry {} -> {}", member, result);
                 if(result > 0){
-                    inventoryService.reserveStock(ReserveStock.builder()
-                                    .productId(prodId)
-                                    .orderId(orderId.toString())
-                                    .stock(result)
-                                    .build());
-
+                    if(!inventoryService.doesReservationExists(orderId)) {
+                        reservationService.releaseForOrder(orderId);
+                    }
                 }
 
             } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException bad) {

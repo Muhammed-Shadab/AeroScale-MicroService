@@ -34,9 +34,10 @@ public class InventoryServiceImpl implements InventoryService {
     private final InventoryReservationRepository reservationRepository;
     private final ProductServiceClient productServiceClient;
     private final SellerServiceClient sellerServiceClient;
+    private final StockReservationService stockReservationService;
 
     // Hardcoded for now...later tp application.properties
-    private static final int LOCK_TIMEOUT_MINUTES = 5;
+    private static final int LOCK_TIMEOUT_MINUTES = 2;
 
     @Override
     @Transactional
@@ -189,8 +190,10 @@ public class InventoryServiceImpl implements InventoryService {
                 .map(InventoryReservation::getProductId)
                 .collect(Collectors.toSet());
 
+
         // 3. Batch fetch kro Inventories in 1 single query
         List<Inventory> inventoryList = inventoryRepository.findByProductIdIn(productIds);
+
         Map<UUID, Inventory> inventoryMap = inventoryList.stream()
                 .collect(Collectors.toMap(Inventory::getProductId, Function.identity()));
 
@@ -225,9 +228,11 @@ public class InventoryServiceImpl implements InventoryService {
             Inventory inventory = inventoryRepository.findByProductId(reservation.getProductId())
                     .orElseThrow(() -> new IllegalStateException("Inventory record not found"));
 
+            //calling redis to force cancel
+            stockReservationService.releaseForOrder(reservation.getOrderId());
+
             // Release the lock back to the available pool
-            inventory.setLockedStock(inventory.getLockedStock() - reservation.getQuantityLocked());
-            reservation.setStatus(InventoryReservation.ReservationStatus.EXPIRED);
+            reservationRepository.expireReservationAndReleaseStock(reservation.getId());
         }
     }
 
@@ -305,6 +310,10 @@ public class InventoryServiceImpl implements InventoryService {
         }
 
         return res;
+    }
+
+    public boolean doesReservationExists(UUID orderId) {
+        return reservationRepository.existsByOrderId(orderId);
     }
 
 

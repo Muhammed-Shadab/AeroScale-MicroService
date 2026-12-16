@@ -2,6 +2,7 @@ package com.inventory;
 
 import com.inventory.DTO.Request.ReserveStock;
 import com.inventory.service.InventoryService;
+import com.inventory.service.KafkaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class InventoryController {
 
     private final InventoryService inventoryService;
+    private final KafkaService kafkaService;
 
     @GetMapping("/getProductStock/{productId}")
     public int getStockOfProduct(@PathVariable UUID productId) {
@@ -45,13 +47,14 @@ public class InventoryController {
 
     @PostMapping("/updateStock")
     public ResponseEntity<?> updateStock(@RequestBody ReserveStock stocks) {
-        inventoryService.reserveStock(stocks);
+        kafkaService.markOrderInRedis(stocks);
         return ResponseEntity.status(HttpStatus.CREATED).body("Stocks Updated Succesfully");
     }
 
     @PutMapping("/releaseStock/{orderId}")
     public ResponseEntity<?> releaseStock(@PathVariable UUID orderId) {
-        inventoryService.releaseStock(orderId);
+
+        kafkaService.cancelOrder(orderId);
         return ResponseEntity.ok("Stock successfully released for order: " + orderId);
     }
 

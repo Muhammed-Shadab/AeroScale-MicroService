@@ -53,12 +53,12 @@ public class StockReservationService {
         return script;
     }
 
-    private static String member(UUID userId, UUID prodId,UUID orderId) {
-        return userId + ":" + prodId + ":" + orderId;   // UUID mein ':' nahi hota, to baad mein safely split ho jayega
+    private static String member(UUID orderId) {
+        return orderId.toString();   // UUID mein ':' nahi hota, to baad mein safely split ho jayega
     }
 
-    private static String receiptKey(UUID userId, UUID prodId,UUID orderId) {
-        return RECEIPT_PREFIX + userId + ":" + prodId + ":" + orderId;
+    private static String receiptKey(UUID orderId) {
+        return RECEIPT_PREFIX  + orderId;
     }
 
     // =====================================================================
@@ -71,7 +71,7 @@ public class StockReservationService {
 
         List<String> keys = List.of(
                 PRODUCT_PREFIX + prodId,
-                receiptKey(userId, prodId, orderId),
+                receiptKey(orderId),
                 DEADLINE_ZSET
         );
 
@@ -82,7 +82,8 @@ public class StockReservationService {
                 String.valueOf(now),
                 String.valueOf(zSetDeadLine),
                 String.valueOf(reciptDeadline),
-                member(userId, prodId,orderId)
+                member(orderId),
+                String.valueOf(prodId)
         );
 
         if (res == null || res.isEmpty()) {
@@ -105,58 +106,6 @@ public class StockReservationService {
         };
     }
 
-    // =====================================================================
-    // 2) MARK ORDERED: receipt PENDING -> ORDERED (with orderId)
-    //    true  = order bana sakte ho
-    //    false = seat gayi (worker release kar chuka) -> order MAT banao
-    // =====================================================================
-    public boolean markOrdered(UUID userId, UUID prodId, UUID orderId) {
-        Long r = redis.execute(
-                markOrderedScript,
-                List.of(receiptKey(userId, prodId, orderId))
-        );
-        return r != null && (r == 1L || r == 2L);   // 2 = same orderId ka duplicate call, OK
-    }
-
-    // =====================================================================
-    // 3) RELEASE: do modes (ZSET worker vs DB reconciler / user cancel)
-    // =====================================================================
-
-    // ZSET WORKER ke liye: sirf PENDING (order bana hi nahi) ho tabhi release.
-    public ReleaseResult releaseIfPending(UUID userId, UUID prodId,UUID orderId) {
-        return runRelease(userId, prodId, "PENDING_ONLY", orderId.toString());
-    }
-
-    // DB RECONCILER / USER CANCEL ke liye: DB order ko EXPIRED/CANCELLED kar chuka hai,
-    // ab Redis follow kare. ORDERED se bhi release hoga, par receipt isi orderId ki ho tabhi.
-    public ReleaseResult releaseForOrder(UUID userId, UUID prodId, UUID orderId) {
-        return runRelease(userId, prodId, "FORCE", orderId.toString());
-    }
-
-    private ReleaseResult runRelease(UUID userId, UUID prodId, String mode, String orderId) {
-        Long r = redis.execute(
-                releaseScript,
-                List.of(PRODUCT_PREFIX + prodId, receiptKey(userId, prodId, UUID.fromString(orderId)), DEADLINE_ZSET),
-                member(userId, prodId, UUID.fromString(orderId)), mode
-        );
-
-        if (r == null) return ReleaseResult.ALREADY_GONE;
-        return switch (r.intValue()) {
-            case 1  -> ReleaseResult.RELEASED;
-            case 2  -> ReleaseResult.KEPT_ORDERED;
-            default -> ReleaseResult.ALREADY_GONE;   // receipt nahi thi ya kisi aur order ki thi
-        };
-    }
-
-    // =====================================================================
-    // 4) Worker ke liye helpers
-    // =====================================================================
-
-    // ZSET se wo members jinka deadline (score) <= abhi. Ek baar mein max `limit` (batch).
-    public Set<String> findExpiredMembers(int limit) {
-        return redis.opsForZSet()
-                .rangeByScore(DEADLINE_ZSET, 0, Instant.now().toEpochMilli(), 0, limit);
-    }
 
     // Kharab/unparseable member ko ZSET se hatao, warna worker har second usi pe atkega
     public void dropMember(String member) {

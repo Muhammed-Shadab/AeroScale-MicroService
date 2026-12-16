@@ -1,7 +1,12 @@
 package com.inventory.repository;
 
 import com.inventory.entity.InventoryReservation;
+import io.lettuce.core.dynamic.annotation.Param;
+import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -17,4 +22,26 @@ public interface InventoryReservationRepository extends JpaRepository<InventoryR
     Optional<InventoryReservation> findByOrderIdAndProductId(UUID orderId, UUID productId);
 
     List<InventoryReservation> findByOrderIdAndStatus(UUID orderId, InventoryReservation.ReservationStatus status);
+
+    boolean existsByOrderId(UUID orderId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query(value = """
+    WITH expired_res AS (
+        UPDATE inventory_reservation
+        SET status = 'EXPIRED',
+            updated_at = NOW()
+        WHERE id = :reservationId
+          AND status = 'PENDING'
+        RETURNING product_id, quantity_locked
+    )
+    UPDATE inventory i
+    SET locked_stock = i.locked_stock - er.quantity_locked,
+        version = i.version + 1,
+        updated_at = NOW()
+    FROM expired_res er
+    WHERE i.product_id = er.product_id
+    """, nativeQuery = true)
+    int expireReservationAndReleaseStock(@Param("reservationId") UUID reservationId);
 }

@@ -2,14 +2,15 @@
 -- reserve_stock.lua  :  "seat" lene ki atomic koshish
 -- ============================================================
 -- KEYS[1] = Products:{prodId}               (HASH)  -> product ka live stock + sale window
--- KEYS[2] = reservation:{userId}:{prodId}:{orderId}  (HASH)  -> RECEIPT (ab string nahi, hash hai)
--- KEYS[3] = reservation:deadlines          (ZSET)  -> member = "{userId}:{prodId}", score = deadlineMs
+-- KEYS[2] = reservation:{orderId}  (HASH)  -> RECEIPT (ab string nahi, hash hai)
+-- KEYS[3] = reservation:deadlines          (ZSET)  -> member = "{orderId}", score = deadlineMs
 --
 -- ARGV[1] = stockToReserve
 -- ARGV[2] = nowMillis
 -- ARGV[3] = deadlineMillis  (ORDER BANNE ka last time = now + 60..90s. Payment window nahi!)
 -- ARGV[4] = receiptTtlSec   (safety net; payment window se LAMBA hona chahiye, nahi to ORDERED receipt beech mein mar jayegi)
--- ARGV[5] = zsetMember     {userId}:{prodId}:{orderId}
+-- ARGV[5] = zsetMember {orderId}
+-- ARGV[6] = productId
 
 local info = redis.call('HMGET', KEYS[1],
     'sellerId', 'availableStock', 'maxItemPerUser', 'startTime', 'endTime')
@@ -65,7 +66,8 @@ redis.call('HSET', KEYS[2],
     'qty',       want,
     'status',    'PENDING',
     'createdAt', now,
-    'deadline',  ARGV[3])
+    'deadline',  ARGV[3],
+    'productId', ARGV[6])
 redis.call('EXPIRE', KEYS[2], tonumber(ARGV[4]))
 
 -- deadline ZSET: expiry worker isi se pata karta hai "kiska order-banne ka time khatam hua"

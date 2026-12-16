@@ -48,4 +48,5 @@ public interface InventoryService {
 
     Map<UUID, List<Integer>> getTotalStockThatAdded(List<UUID> productList);
 
+    boolean doesReservationExists(UUID orderId);
 }

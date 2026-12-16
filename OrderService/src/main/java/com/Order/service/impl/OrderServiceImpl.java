@@ -97,8 +97,9 @@ public class OrderServiceImpl implements OrderService {
 
 
         ReserveStock reserveStock = ReserveStock.builder()
-                .productInfoList(list)
+                .productId(cartItem.getProductId())
                 .orderId(orderId.toString())
+                .stock(cartItem.getItemCount())
                 .build();
 
 
@@ -125,7 +126,7 @@ public class OrderServiceImpl implements OrderService {
 
         //first publish the event a
 
-//        inventoryClient.updateStocks(reserveStock);
+        inventoryClient.updateStocks(reserveStock);
 
 
 //         6. Save the Order & Clear Cart

@@ -2,16 +2,18 @@ package com.inventory.repository;
 
 import com.inventory.entity.Inventory;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-;
 
+@Repository
 public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
     Optional<Inventory> findByProductId(UUID productId);
     List<Inventory> findByProductIdIn(Collection<UUID> productIds); //12 prod...no n+1
+
 
 }
