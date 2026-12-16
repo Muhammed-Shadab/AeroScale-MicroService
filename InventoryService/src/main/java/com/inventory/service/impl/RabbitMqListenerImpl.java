@@ -1,16 +1,18 @@
 package com.inventory.service.impl;
 
 import com.inventory.DTO.Request.ReserveStock;
+import com.inventory.config.RabbitConfig;
 import com.inventory.service.InventoryService;
-import com.inventory.service.KafkaService;
+import com.inventory.service.RabbitMqListener;
 import lombok.RequiredArgsConstructor;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-public class KafkaServiceImpl implements KafkaService {
+public class RabbitMqListenerImpl implements RabbitMqListener {
 
     private final StockReservationService stockReservationService;
     private final InventoryService inventoryService;
@@ -23,6 +25,7 @@ public class KafkaServiceImpl implements KafkaService {
     }
 
     @Override
+    @RabbitListener(queues = RabbitConfig.ORDER_INTENT)
     public void markOrderInRedis(ReserveStock stockInfo) {
 
         stockReservationService.markOrdered(UUID.fromString(stockInfo.getOrderId()));

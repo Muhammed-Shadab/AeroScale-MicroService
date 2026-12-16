@@ -315,7 +315,4 @@ public class InventoryServiceImpl implements InventoryService {
     public boolean doesReservationExists(UUID orderId) {
         return reservationRepository.existsByOrderId(orderId);
     }
-
-
-
 }

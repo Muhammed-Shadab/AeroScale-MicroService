@@ -9,8 +9,10 @@ import com.Order.dto.response.*;
 
 import com.Order.entity.*;
 import com.Order.exception.*;
+import com.Order.messaging.RabbitConfig;
 import com.Order.repository.OrderItemRepository;
 import com.Order.repository.OrderRepository;
+import com.Order.repository.OutboxRepository;
 import com.Order.service.OrderService;
 
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -36,12 +39,13 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
 
-    private final BuyerClient buyerClient;
+
     private final ProductClient productClient;
     private final PaymentClient paymentClient;
     private final InventoryClient inventoryClient;
     private final StockReservationService stockReservationService;
-
+    private final JsonMapper jsonMapper;
+    private final OutboxRepository outboxRepository;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -124,18 +128,13 @@ public class OrderServiceImpl implements OrderService {
 
         Orders savedOrder = orderRepository.save(order);
 
-        //first publish the event a
+        OutboxEvent event = OutboxEvent.builder()
+                .orderId(savedOrder.getId())
+                .payload(jsonMapper.writeValueAsString(reserveStock))
+                .queueName(RabbitConfig.ORDER_INTENT)
+                .build();
 
-        inventoryClient.updateStocks(reserveStock);
-
-
-//         6. Save the Order & Clear Cart
-//         Receipt PENDING -> ORDERED (with orderId). False aaya matlab deadline nikal gayi -> order mat bana.
-//        if (!stockReservationService.markOrdered(buyerId, cartItem.getProductId(), orderId)) {
-//            throw new RedisException("Reservation expired before order could be created");
-//        }
-
-
+        outboxRepository.save(event);
 
 //        paymentClient.createRazorPayOrder(new OrderDetails(savedOrder.getId(), savedOrder.getTotalAmount()));
         return ResponseEntity.status(HttpStatus.CREATED).body(orderId.toString());

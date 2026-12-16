@@ -2,7 +2,7 @@ package com.inventory;
 
 import com.inventory.DTO.Request.ReserveStock;
 import com.inventory.service.InventoryService;
-import com.inventory.service.KafkaService;
+import com.inventory.service.RabbitMqListener;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +19,7 @@ import java.util.UUID;
 public class InventoryController {
 
     private final InventoryService inventoryService;
-    private final KafkaService kafkaService;
+    private final RabbitMqListener kafkaService;
 
     @GetMapping("/getProductStock/{productId}")
     public int getStockOfProduct(@PathVariable UUID productId) {

@@ -6,7 +6,7 @@ import com.inventory.DTO.Request.ReserveStock;
 import java.util.UUID;
 
 
-public interface KafkaService {
+public interface RabbitMqListener {
 
     public void cancelOrder(UUID orderId);
     public void markOrderInRedis(ReserveStock stockInfo);
