@@ -22,7 +22,7 @@ public class Transactions {
     @UuidGenerator
     private UUID id;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false, updatable = false, unique = true)
     private UUID orderId;
 
     // order id yha strin hai...apan phle uuid dale the uaaha

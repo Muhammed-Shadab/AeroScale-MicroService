@@ -4,20 +4,25 @@ package com.inventory.service.impl;
 import com.inventory.DTO.ProductBatchInfo;
 
 import com.inventory.DTO.Request.ReserveStock;
+import com.inventory.DTO.PaymentInfo;
 import com.inventory.DTO.UpdateSellerMetricsRequest;
 import com.inventory.client.ProductServiceClient;
 import com.inventory.client.SellerServiceClient;
+import com.inventory.config.RabbitConfig;
 import com.inventory.entity.Inventory;
 import com.inventory.entity.InventoryReservation;
+import com.inventory.entity.OutboxEvent;
 import com.inventory.exception.ProductIsNotAvailable;
 import com.inventory.repository.InventoryRepository;
 import com.inventory.repository.InventoryReservationRepository;
+import com.inventory.repository.OutboxRepository;
 import com.inventory.service.InventoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -36,6 +41,8 @@ public class InventoryServiceImpl implements InventoryService {
     private final ProductServiceClient productServiceClient;
     private final SellerServiceClient sellerServiceClient;
     private final StockReservationService stockReservationService;
+    private final OutboxRepository outboxRepository;
+    private final JsonMapper jsonMapper;
 
     // Hardcoded for now...later tp application.properties
     private static final int LOCK_TIMEOUT_MINUTES = 2;
@@ -86,6 +93,21 @@ public class InventoryServiceImpl implements InventoryService {
                 .build();
 
         reservationRepository.save(reservation);
+
+        PaymentInfo paymentInfo = PaymentInfo.builder()
+                .orderId(orderId)
+                .buyerId(stocks.getBuyerId())
+                .amount(stocks.getAmount())
+                .build();
+
+
+        OutboxEvent event = OutboxEvent.builder()
+                .orderId(reservation.getOrderId())
+                .payload(jsonMapper.writeValueAsString(paymentInfo))
+                .queueName(RabbitConfig.ORDER_ACKNOWLEDGED)
+                .build();
+
+        outboxRepository.save(event);
     }
 
     @Override

@@ -13,6 +13,8 @@ public class RabbitConfig {
     public static final String ORDER_INTENT_DLQ = "order-intent.dlq";
     public static final String CANCEL_ORDER = "order-cancel";
     public static final String CANCEL_ORDER_DLQ = "order-cancel.dlq";
+    public static final String ORDER_ACKNOWLEDGED = "order-acknowledged";
+    public static final String ORDER_ACKNOWLEDGED_DLQ = "order-acknowledged.dlq";
 
     @Bean
     public Queue orderIntentQueue() {
@@ -39,5 +41,18 @@ public class RabbitConfig {
     @Bean
     public Queue ordercancelDlq() {
         return QueueBuilder.durable(CANCEL_ORDER_DLQ).build();
+    }
+
+    @Bean
+    public Queue orderAcknowledgedQueue() {
+        return QueueBuilder.durable(ORDER_ACKNOWLEDGED)
+                .deadLetterExchange("")
+                .deadLetterRoutingKey(ORDER_ACKNOWLEDGED_DLQ)
+                .build();
+    }
+
+    @Bean
+    public Queue orderAcknowledgedDlq() {
+        return QueueBuilder.durable(ORDER_ACKNOWLEDGED_DLQ).build();
     }
 }

@@ -19,7 +19,7 @@ import java.util.UUID;
 public class InventoryController {
 
     private final InventoryService inventoryService;
-    private final RabbitMqListener kafkaService;
+    private final RabbitMqListener rabbitService;
 
     @GetMapping("/getProductStock/{productId}")
     public int getStockOfProduct(@PathVariable UUID productId) {
@@ -47,14 +47,14 @@ public class InventoryController {
 
     @PostMapping("/updateStock")
     public ResponseEntity<?> updateStock(@RequestBody ReserveStock stocks) {
-        kafkaService.markOrderInRedis(stocks);
+        rabbitService.markOrderInRedis(stocks);
         return ResponseEntity.status(HttpStatus.CREATED).body("Stocks Updated Succesfully");
     }
 
     @PutMapping("/releaseStock/{orderId}")
     public ResponseEntity<?> releaseStock(@PathVariable UUID orderId) {
 
-        kafkaService.cancelOrder(orderId);
+        rabbitService.cancelOrder(orderId);
         return ResponseEntity.ok("Stock successfully released for order: " + orderId);
     }
 

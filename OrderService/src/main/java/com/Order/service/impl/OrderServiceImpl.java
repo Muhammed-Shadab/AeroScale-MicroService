@@ -100,18 +100,20 @@ public class OrderServiceImpl implements OrderService {
         UUID sellerId = validateFromRedis(buyerId, cartItem.getProductId(), cartItem.getItemCount(),orderId);
 
 
-        ReserveStock reserveStock = ReserveStock.builder()
-                .productId(cartItem.getProductId())
-                .orderId(orderId.toString())
-                .stock(cartItem.getItemCount())
-                .build();
-
 
         BigDecimal unitPrice = cartItem.getPricePerItem();
 
         BigDecimal subTotal = unitPrice.multiply(BigDecimal.valueOf(cartItem.getItemCount()));
 
         calculatedTotal = calculatedTotal.add(subTotal);
+
+        ReserveStock reserveStock = ReserveStock.builder()
+                .productId(cartItem.getProductId())
+                .orderId(orderId.toString())
+                .stock(cartItem.getItemCount())
+                .buyerId(buyerId)
+                .amount(calculatedTotal)
+                .build();
 
         OrderItem orderItem = OrderItem.builder()
                 .productId(cartItem.getProductId())
