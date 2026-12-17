@@ -166,9 +166,15 @@ public class OrderServiceImpl implements OrderService {
 
         order.setStatus(Orders.OrderStatus.CANCELLED);
 
-        inventoryClient.releaseStock(orderId);
-
         orderRepository.save(order);
+
+        OutboxEvent event = OutboxEvent.builder()
+                .orderId(orderId)
+                .payload(jsonMapper.writeValueAsString(orderId.toString()))
+                .queueName(RabbitConfig.CANCEL_ORDER)
+                .build();
+
+        outboxRepository.save(event);
     }
 
     @Override

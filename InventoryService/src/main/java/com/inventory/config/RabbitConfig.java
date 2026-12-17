@@ -2,8 +2,6 @@ package com.inventory.config;
 
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
-import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
-import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,6 +11,8 @@ public class RabbitConfig {
 
     public static final String ORDER_INTENT = "order-intent";
     public static final String ORDER_INTENT_DLQ = "order-intent.dlq";
+    public static final String CANCEL_ORDER = "order-cancel";
+    public static final String CANCEL_ORDER_DLQ = "order-cancel.dlq";
 
     @Bean
     public Queue orderIntentQueue() {
@@ -27,8 +27,17 @@ public class RabbitConfig {
         return QueueBuilder.durable(ORDER_INTENT_DLQ).build();
     }
 
+
     @Bean
-    public MessageConverter jsonMessageConverter() {
-        return new JacksonJsonMessageConverter();
+    public Queue orderCancelQueue() {
+        return QueueBuilder.durable(CANCEL_ORDER)
+                .deadLetterExchange("")
+                .deadLetterRoutingKey(CANCEL_ORDER_DLQ)
+                .build();
+    }
+
+    @Bean
+    public Queue ordercancelDlq() {
+        return QueueBuilder.durable(CANCEL_ORDER_DLQ).build();
     }
 }

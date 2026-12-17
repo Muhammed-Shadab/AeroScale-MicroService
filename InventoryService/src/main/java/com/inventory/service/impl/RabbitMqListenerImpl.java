@@ -18,10 +18,12 @@ public class RabbitMqListenerImpl implements RabbitMqListener {
     private final InventoryService inventoryService;
 
     @Override
+    @RabbitListener(queues = RabbitConfig.CANCEL_ORDER)
     public void cancelOrder(UUID orderId) {
         stockReservationService.releaseForOrder(orderId);
 
         inventoryService.releaseStock(orderId);
+        //we have to restrict the payment here
     }
 
     @Override
