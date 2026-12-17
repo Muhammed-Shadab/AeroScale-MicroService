@@ -27,7 +27,6 @@ public class RabbitMqListenerImpl implements RabbitMqListener {
     @Override
     @RabbitListener(queues = RabbitConfig.ORDER_INTENT)
     public void markOrderInRedis(ReserveStock stockInfo) {
-
         stockReservationService.markOrdered(UUID.fromString(stockInfo.getOrderId()));
 
         inventoryService.reserveStock(stockInfo);

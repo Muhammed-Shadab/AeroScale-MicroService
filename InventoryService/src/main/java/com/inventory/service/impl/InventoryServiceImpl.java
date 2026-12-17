@@ -15,6 +15,7 @@ import com.inventory.repository.InventoryReservationRepository;
 import com.inventory.service.InventoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,13 +43,11 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     @Transactional
     public void reserveStock(ReserveStock stocks) {
-
         if (stocks == null) {
             throw new IllegalArgumentException("Reservation request or product list cannot be empty");
         }
 
         UUID orderId = UUID.fromString(stocks.getOrderId());
-
 
         if (stocks.getStock() <= 0) {
             throw new IllegalArgumentException("Quantity must be greater than zero for product: " + stocks.getProductId());
@@ -62,12 +61,12 @@ public class InventoryServiceImpl implements InventoryService {
                 log.info("Stock already reserved for order: {} and product: {}", orderId, stocks.getProductId());
                 return; // Already locked for this order, skip locking again
             } else {
-                throw new IllegalStateException("Reservation already exists with status: " + existing.get().getStatus());
+                throw new AmqpRejectAndDontRequeueException("Reservation already exists with status: " + existing.get().getStatus());
             }
         }
         // 2. Fetch inventory
         Inventory inventory = inventoryRepository.findByProductId(stocks.getProductId())
-                .orElseThrow(() -> new ProductIsNotAvailable("Product not found in inventory: " + stocks.getProductId()));
+                .orElseThrow(() -> new AmqpRejectAndDontRequeueException("Product not found in inventory: " + stocks.getProductId()));
 
         // 3. Availability Check
         if (inventory.getAvailableStock() < stocks.getStock()) {

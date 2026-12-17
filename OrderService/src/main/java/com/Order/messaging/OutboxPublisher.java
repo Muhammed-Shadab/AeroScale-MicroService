@@ -26,7 +26,7 @@ public class OutboxPublisher {
     private final OutboxRepository outboxRepository;
     private final RabbitTemplate rabbitTemplate;
 
-    @Scheduled(fixedDelayString = "${outbox.poll-ms:500}")
+    @Scheduled(fixedDelayString = "${outbox.poll-ms:5000}")
     @Transactional
     public void publishPending() {
         for (OutboxEvent event : outboxRepository.lockPendingBatch()) {
@@ -42,7 +42,7 @@ public class OutboxPublisher {
                 rabbitTemplate.send("", event.getQueueName(), message, correlation);
 
                 // Broker ka ACK aane par hi SENT mark karo
-                CorrelationData.Confirm confirm = correlation.getFuture().get(5, TimeUnit.SECONDS);
+                CorrelationData.Confirm confirm = correlation.getFuture().get(10, TimeUnit.SECONDS);
                 if (!confirm.ack() || correlation.getReturned() != null) {
                     log.warn("Broker ne message accept nahi kiya, order {} baad mein retry hoga", event.getOrderId());
                     break;
