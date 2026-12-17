@@ -24,6 +24,7 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -46,12 +47,10 @@ public class PaymentServiceImp implements PaymentService {
     public RazorPayOrderResponse createRazorPayOrder(CreatePaymentOrderRequest request) throws RazorpayException {
 
 
-
-
-
-
-
-
+        Optional<Transactions> existing = transactionsRepository.findByOrderId(request.getOrderId());
+        if(existing.isPresent()) {
+            return new RazorPayOrderResponse(key, request.getAmount(), existing.get().getRazorpayOrderId());
+        }
 
         // rupees -> paise
         int amount = request.getAmount()
@@ -79,7 +78,7 @@ public class PaymentServiceImp implements PaymentService {
                 .build();
         transactionsRepository.save(transactions);
 
-        return new RazorPayOrderResponse(key, amount, rzpOrderId);
+        return new RazorPayOrderResponse(key, request.getAmount(), rzpOrderId);
     }
 
     @Override
