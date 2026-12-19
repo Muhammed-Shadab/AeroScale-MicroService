@@ -1,92 +1,310 @@
 package com.product.exception;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
-import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
+@Slf4j
 @RestControllerAdvice
 public class ProductExceptionHandler {
 
-    // 1. Handle Product Not Found
     @ExceptionHandler(ProductNotFoundException.class)
-    public ProblemDetail handleProductNotFoundException(ProductNotFoundException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
-        problemDetail.setTitle("Product Not Found");
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+    public ProblemDetail handleProductNotFound(
+            ProductNotFoundException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.NOT_FOUND,
+                "Product Not Found",
+                ex.getMessage(),
+                "PRODUCT_NOT_FOUND",
+                request
+        );
     }
 
-    // 2. Handle Validation Errors (@Valid)
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ProblemDetail handleValidationException(MethodArgumentNotValidException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed for one or more fields");
-        problemDetail.setTitle("Bad Request");
+    @ExceptionHandler(ProductUnavailableException.class)
+    public ProblemDetail handleProductUnavailable(
+            ProductUnavailableException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.CONFLICT,
+                "Product Unavailable",
+                ex.getMessage(),
+                "PRODUCT_UNAVAILABLE",
+                request
+        );
+    }
 
-        // Extract specific field errors from the exception
-        Map<String, String> fieldErrors = new HashMap<>();
+    @ExceptionHandler(InventoryServiceException.class)
+    public ProblemDetail handleInventoryServiceFailure(
+            InventoryServiceException ex,
+            HttpServletRequest request) {
+        log.error("Inventory Service request failed", ex);
+        return build(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Inventory Service Unavailable",
+                "Inventory service is temporarily unavailable. Please try again later.",
+                "INVENTORY_SERVICE_UNAVAILABLE",
+                request
+        );
+    }
+
+    @ExceptionHandler(ImageUploadException.class)
+    public ProblemDetail handleImageUploadFailure(
+            ImageUploadException ex,
+            HttpServletRequest request) {
+        log.error("Product image upload failed", ex);
+        return build(
+                HttpStatus.BAD_GATEWAY,
+                "Image Upload Failed",
+                "The image could not be uploaded right now. Please try again later.",
+                "IMAGE_UPLOAD_FAILED",
+                request
+        );
+    }
+
+    @ExceptionHandler(ImageTooLargeException.class)
+    public ProblemDetail handleImageTooLarge(
+            ImageTooLargeException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.PAYLOAD_TOO_LARGE,
+                "Image Too Large",
+                ex.getMessage(),
+                "IMAGE_TOO_LARGE",
+                request
+        );
+    }
+
+    // MethodArgumentNotValidException is a BindException, so this also handles
+    // @Valid request DTO failures from JSON and multipart @RequestPart payloads.
+    @ExceptionHandler(BindException.class)
+    public ProblemDetail handleValidationFailure(
+            BindException ex,
+            HttpServletRequest request) {
+        ProblemDetail problem = build(
+                HttpStatus.BAD_REQUEST,
+                "Validation Failed",
+                "One or more request fields are invalid.",
+                "VALIDATION_FAILED",
+                request
+        );
+
+        Map<String, String> errors = new LinkedHashMap<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            fieldErrors.put(error.getField(), error.getDefaultMessage());
+            errors.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
-
-        problemDetail.setProperty("errors", fieldErrors);
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+        problem.setProperty("errors", errors);
+        return problem;
     }
 
-    // 3. Handle Malformed JSON Data like oif user puts price = abcd like this
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ProblemDetail handleConstraintViolation(
+            ConstraintViolationException ex,
+            HttpServletRequest request) {
+        ProblemDetail problem = build(
+                HttpStatus.BAD_REQUEST,
+                "Validation Failed",
+                "One or more request values are invalid.",
+                "VALIDATION_FAILED",
+                request
+        );
+
+        Map<String, String> errors = new LinkedHashMap<>();
+        for (ConstraintViolation<?> violation : ex.getConstraintViolations()) {
+            errors.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage());
+        }
+        problem.setProperty("errors", errors);
+        return problem;
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ProblemDetail handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Malformed JSON request or invalid data types provided");
-        problemDetail.setTitle("Bad Request");
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+    public ProblemDetail handleMalformedRequest(
+            HttpMessageNotReadableException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Malformed Request",
+                "The request body is malformed or contains an invalid value.",
+                "MALFORMED_REQUEST",
+                request
+        );
     }
 
-    // 4. Handle Concurrent Modification (Flash Sale Protection)...2 ppl trying to modify same stuff...so this is important for our @version which we hv added
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    public ProblemDetail handleOptimisticLockingFailureException(OptimisticLockingFailureException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "The product was updated by another transaction. Please refresh and try again.");
-        problemDetail.setTitle("Conflict - Concurrent Update");
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
-    }
-
-    // 5. Handle Invalid UUIDs in the URL : like GET /api/v1/catalog/products/abc-123
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ProblemDetail handleTypeMismatchException(MethodArgumentTypeMismatchException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid format for parameter: " + ex.getName());
-        problemDetail.setTitle("Invalid URL Parameter");
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+    public ProblemDetail handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Invalid Parameter",
+                "Parameter '" + ex.getName() + "' has an invalid format.",
+                "INVALID_PARAMETER",
+                request
+        );
     }
 
-    // 6. Handle Database Constraint Violations : for cases when a rare database-level constraint fails (e.g., someone bypassed validation and tried to insert a 200-character string into a 100-character column).
+    @ExceptionHandler({
+            MissingServletRequestPartException.class,
+            MissingServletRequestParameterException.class
+    })
+    public ProblemDetail handleMissingRequestPart(
+            Exception ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Missing Request Data",
+                "A required request part or parameter is missing.",
+                "MISSING_REQUEST_DATA",
+                request
+        );
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail handleContainerUploadLimit(
+            MaxUploadSizeExceededException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.PAYLOAD_TOO_LARGE,
+                "Upload Too Large",
+                "The uploaded file exceeds the maximum allowed size.",
+                "UPLOAD_TOO_LARGE",
+                request
+        );
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ProblemDetail handleMultipartFailure(
+            MultipartException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Invalid Multipart Request",
+                "The multipart request could not be processed.",
+                "INVALID_MULTIPART_REQUEST",
+                request
+        );
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ProblemDetail handleUnsupportedMediaType(
+            HttpMediaTypeNotSupportedException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "Unsupported Media Type",
+                "The request Content-Type is not supported by this endpoint.",
+                "UNSUPPORTED_MEDIA_TYPE",
+                request
+        );
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ProblemDetail handleMethodNotAllowed(
+            HttpRequestMethodNotSupportedException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.METHOD_NOT_ALLOWED,
+                "Method Not Allowed",
+                "The HTTP method is not supported for this endpoint.",
+                "METHOD_NOT_ALLOWED",
+                request
+        );
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ProblemDetail handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Database constraint violation. Check your data constraints.");
-        problemDetail.setTitle("Data Integrity Error");
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+    public ProblemDetail handleDataIntegrityViolation(
+            DataIntegrityViolationException ex,
+            HttpServletRequest request) {
+        log.warn("Database integrity constraint was violated", ex);
+        return build(
+                HttpStatus.CONFLICT,
+                "Data Conflict",
+                "The operation conflicts with the current data constraints.",
+                "DATA_INTEGRITY_VIOLATION",
+                request
+        );
     }
 
-    // 7. Galat sort field, ya service se aaya IllegalArgumentException
+    @ExceptionHandler({
+            DataAccessResourceFailureException.class,
+            RedisSystemException.class,
+            RestClientException.class
+    })
+    public ProblemDetail handleDependencyFailure(
+            Exception ex,
+            HttpServletRequest request) {
+        log.error("A Product Service dependency is unavailable", ex);
+        return build(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Dependency Unavailable",
+                "A required service or data store is temporarily unavailable. Please try again later.",
+                "DEPENDENCY_UNAVAILABLE",
+                request
+        );
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
-    public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
-        problemDetail.setTitle("Invalid Request");
-        problemDetail.setProperty("timestamp", Instant.now());
-        return problemDetail;
+    public ProblemDetail handleIllegalArgument(
+            IllegalArgumentException ex,
+            HttpServletRequest request) {
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Invalid Request",
+                ex.getMessage() == null ? "The request contains an invalid value." : ex.getMessage(),
+                "INVALID_REQUEST",
+                request
+        );
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleUnexpectedFailure(
+            Exception ex,
+            HttpServletRequest request) {
+        log.error("Unhandled exception in Product Service for path {}", request.getRequestURI(), ex);
+        return build(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Internal Server Error",
+                "An unexpected error occurred. Please try again later.",
+                "INTERNAL_SERVER_ERROR",
+                request
+        );
+    }
+
+    private ProblemDetail build(
+            HttpStatus status,
+            String title,
+            String detail,
+            String code,
+            HttpServletRequest request) {
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        problem.setInstance(java.net.URI.create(request.getRequestURI()));
+        problem.setProperty("code", code);
+        problem.setProperty("timestamp", Instant.now());
+        return problem;
     }
 }

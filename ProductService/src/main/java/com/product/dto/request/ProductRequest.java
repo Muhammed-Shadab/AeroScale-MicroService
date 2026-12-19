@@ -1,15 +1,15 @@
 package com.product.dto.request;
 
 import com.product.entity.Product.ProductStatus;
-import jakarta.validation.constraints.*;
-
-
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-
-import static io.lettuce.core.pubsub.PubSubOutput.Type.message;
-
 
 public record ProductRequest(
 
@@ -21,28 +21,27 @@ public record ProductRequest(
         String description,
 
         @NotNull(message = "Price is required")
-        @DecimalMin(value = "0.01", message = "Price must be strictly greater than 0")
+        @DecimalMin(value = "0.01", message = "Price must be at least 0.01")
         BigDecimal price,
 
         ProductStatus status,
 
-        @NotNull(message = "Please Mention the start time")
+        @NotNull(message = "Please mention the start time")
         Instant startTime,
 
-        @NotNull(message = "Please Mention the end time")
-        @Future(message = "End Time should be Greater then the current time")
+        @NotNull(message = "Please mention the end time")
+        @Future(message = "End time must be in the future")
         Instant endTime,
 
-        @NotNull(message = "Max Item Per User cannot me empty")
-        @Min(value = 1, message = "Max Item Per User should be greater then 0")
+        @NotNull(message = "Max items per user cannot be empty")
+        @Min(value = 1, message = "Max items per user must be greater than 0")
         Integer maxItemPerUser,
 
-        @NotNull(message= "Sale Price should not be null!")
-        @Min(value = 1, message = "Sale Price should Be Atleast 1")
+        @NotNull(message = "Sale price is required")
+        @DecimalMin(value = "0.01", message = "Sale price must be at least 0.01")
         BigDecimal salePrice,
 
-        @NotNull(message= "Total Quantity should not be null!")
-        @Min(value = 0, message = "Total Quantity Cannot be negative")
+        @NotNull(message = "Total quantity is required")
+        @Min(value = 0, message = "Total quantity cannot be negative")
         Integer totalQuantity
 ) {}
-

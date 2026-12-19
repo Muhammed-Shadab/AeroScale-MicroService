@@ -7,6 +7,7 @@ import com.product.dto.response.ProductBasicInfo;
 import com.product.dto.response.ProductBatchInfo;
 import com.product.dto.response.ProductResponse;
 import com.product.entity.Product;
+import com.product.exception.ImageTooLargeException;
 import com.product.service.ImageUploadService;
 import com.product.service.ProductService;
 import jakarta.validation.Valid;
@@ -63,9 +64,9 @@ public class ProductController {
     public ResponseEntity<Page<ProductResponse>> getAllProducts(
             @AuthenticationPrincipal(expression = "id") UUID sellerId
             , @PageableDefault(
-            size = 8,
-            sort = "createdAt",
-            direction = Sort.Direction.DESC
+                    size = 8,
+                    sort = "createdAt",
+                    direction = Sort.Direction.DESC
             ) Pageable pageable
             , @RequestParam(value = "status", required = false) Product.ProductStatus status
             ,@RequestParam(value = "q", required = false) String q) {
@@ -117,7 +118,7 @@ public class ProductController {
         if (type == null || !type.startsWith("image/"))
             throw new IllegalArgumentException("Only image files are allowed");
         if (image.getSize() > MAX_IMAGE_BYTES)
-            throw new IllegalArgumentException("Image must be 5 MB or smaller");
+            throw new ImageTooLargeException("Image must be 5 MB or smaller.");
         return imageUploadService.saveImage(image);
     }
 
@@ -128,8 +129,8 @@ public class ProductController {
 
     @GetMapping("/IsProductExistBySellerId/{productId}")
     private ResponseEntity<Boolean> doesProductExist(@PathVariable UUID productId,
-                                     @AuthenticationPrincipal(expression = "id") UUID sellerId) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(productService.DoesProductExistBySeller(productId,sellerId));
+                                                     @AuthenticationPrincipal(expression = "id") UUID sellerId) {
+        return ResponseEntity.ok(productService.DoesProductExistBySeller(productId, sellerId));
     }
 
     /**
@@ -142,7 +143,7 @@ public class ProductController {
 
     @GetMapping("/productBasicInfo")
     private ResponseEntity<Map<UUID, ProductBasicInfo>> getProductBasicInfo(@RequestBody List<UUID> productIds ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(productService.getProductBasicInfo(productIds));
+        return ResponseEntity.ok(productService.getProductBasicInfo(productIds));
     }
 
 

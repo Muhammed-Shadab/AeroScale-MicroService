@@ -9,6 +9,7 @@ import com.product.dto.response.ProductBatchInfo;
 import com.product.dto.response.ProductResponse;
 import com.product.entity.Product;
 import com.product.exception.ProductNotFoundException;
+import com.product.exception.ProductUnavailableException;
 import com.product.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -32,6 +33,8 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public ProductResponse createProduct(UUID sellerId, ProductRequest request , String imageUrl) {
+        validateBusinessRules(request);
+
         Product product = Product.builder()
                 .sellerId(sellerId)
                 .name(request.name())
@@ -110,12 +113,17 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public ProductResponse updateProduct(UUID productId, UUID sellerId, ProductRequest request , String imageUrl) {
+        validateBusinessRules(request);
         Product product = fetchProduct(productId, sellerId);
 
         product.setName(request.name());
         product.setDescription(request.description());
         product.setPrice(request.price());
-        product.setStatus(request.status());
+        // Status is optional in the shared create/update DTO. Do not overwrite
+        // the persisted status with null when the caller omits it.
+        if (request.status() != null) {
+            product.setStatus(request.status());
+        }
         product.setEndTime(request.endTime());
         product.setMaxItemsPerUser(request.maxItemPerUser());
 
@@ -144,7 +152,7 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(() -> new ProductNotFoundException("Product not found"));
 
         if (product.getStatus() != Product.ProductStatus.ACTIVE) {
-            throw new IllegalStateException("Product is no longer available: " + product.getName());
+            throw new ProductUnavailableException("Product is no longer available for checkout.");
         }
 
         return ProductResponse.fromEntity(product, 0, 0);
@@ -154,20 +162,20 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public Map<UUID, ProductBasicInfo> getProductBasicInfo(List<UUID> productIds) {
-       Map<UUID, ProductBasicInfo> response = new HashMap<>();
+        Map<UUID, ProductBasicInfo> response = new HashMap<>();
 
-       for(UUID productId: productIds) {
-           Product product = productRepository.findById(productId)
-                   .orElseThrow(() -> new ProductNotFoundException("Product is not Available!!"));
+        for(UUID productId: productIds) {
+            Product product = productRepository.findById(productId)
+                    .orElseThrow(() -> new ProductNotFoundException("Product is not Available!!"));
 
-           response.put(productId, ProductBasicInfo.builder()
-                   .imageUrl(product.getImageUrl())
-                   .productName(product.getName())
-                   .productId(product.getId())
-                   .unitPrice(product.getPrice())
-                   .build());
-       }
-       return response;
+            response.put(productId, ProductBasicInfo.builder()
+                    .imageUrl(product.getImageUrl())
+                    .productName(product.getName())
+                    .productId(product.getId())
+                    .unitPrice(product.getPrice())
+                    .build());
+        }
+        return response;
     }
 
     @Override
@@ -217,6 +225,18 @@ public class ProductServiceImpl implements ProductService {
         return response;
     }
 
+
+    private void validateBusinessRules(ProductRequest request) {
+        if (request.startTime() != null && request.endTime() != null
+                && !request.startTime().isBefore(request.endTime())) {
+            throw new IllegalArgumentException("Product start time must be before its end time.");
+        }
+
+        if (request.price() != null && request.salePrice() != null
+                && request.salePrice().compareTo(request.price()) > 0) {
+            throw new IllegalArgumentException("Sale price cannot be greater than the regular price.");
+        }
+    }
 
     // Helper method to enforce data isolation (DRY Principle)
     private Product fetchProduct(UUID productId, UUID sellerId) {
