@@ -17,6 +17,11 @@ public class InventoryLockSweeper {
     @Scheduled(fixedRate = 60000)
     public void sweepExpiredLocks() {
         log.debug("Running scheduled sweep for expired inventory locks...");
-        inventoryService.releaseExpiredReservations();
+        try {
+            inventoryService.releaseExpiredReservations();
+        } catch (Exception e) {
+            // DB / Redis hiccup: log and let the next scheduled run try again
+            log.error("Sweep for expired inventory locks failed, will retry on next run", e);
+        }
     }
 }

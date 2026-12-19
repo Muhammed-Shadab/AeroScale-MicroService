@@ -1,5 +1,6 @@
 package com.payment.Exception;
 
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -8,6 +9,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
 
+// Order(1): runs before GlobalExceptionHandler so these three mappings keep priority
+@Order(1)
 @RestControllerAdvice
 public class PaymentExceptionHandler {
 

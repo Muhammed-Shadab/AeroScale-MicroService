@@ -30,7 +30,14 @@ public class ReservationExpiryWorker {
 
     @Scheduled(fixedDelayString = "${reservation.expiry.poll-ms:1000}")
     public void releaseExpiredReservations() {
-        Set<String> expired = reservationService.findExpiredMembers(BATCH_SIZE);
+        Set<String> expired;
+        try {
+            expired = reservationService.findExpiredMembers(BATCH_SIZE);
+        } catch (Exception e) {
+            // Redis down / timeout: nothing to process this tick, try again on the next one
+            log.error("Could not read expired reservations from Redis, will retry next tick", e);
+            return;
+        }
 
         if (expired == null || expired.isEmpty()) return;
 
@@ -49,7 +56,11 @@ public class ReservationExpiryWorker {
             } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException bad) {
                 // member ka format hi galat hai: retry se kuch nahi hoga, hata do
                 log.error("Bad ZSET member '{}', dropping it", member);
-                reservationService.dropMember(member);
+                try {
+                    reservationService.dropMember(member);
+                } catch (Exception dropFailure) {
+                    log.error("Could not drop bad ZSET member '{}', will retry next tick", member, dropFailure);
+                }
 
             } catch (Exception e) {
                 // Redis down / timeout: member ZSET mein hi rehta hai, agle tick pe dobara try hoga

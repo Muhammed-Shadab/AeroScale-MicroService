@@ -6,6 +6,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,6 +17,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @RequiredArgsConstructor
 @Service
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -41,16 +43,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
             if(jwtTokenValidating.equals(JwtTokenValidating.VALID)){
-                String email = jwtUtils.extractEmail(token);
-                UUID id = jwtUtils.extractUserId(token);
-                String role = jwtUtils.extractRole(token);
+                try {
+                    String email = jwtUtils.extractEmail(token);
+                    UUID id = jwtUtils.extractUserId(token);
+                    String role = jwtUtils.extractRole(token);
 
 
-                var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
-                var usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
-                        new AuthenticatedObject(id, email), null, authorities);
+                    var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
+                    var usernamePasswordAuthenticationToken = new UsernamePasswordAuthenticationToken(
+                            new AuthenticatedObject(id, email), null, authorities);
 
-                SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
+                    SecurityContextHolder.getContext().setAuthentication(usernamePasswordAuthenticationToken);
+                } catch (RuntimeException e) {
+                    // Signature is fine but claims are unusable (e.g. subject is not a UUID):
+                    // treat like a distorted token -> continue unauthenticated instead of a 500
+                    log.warn("Could not read claims from a valid JWT: {}", e.getMessage());
+                    SecurityContextHolder.clearContext();
+                }
             }
         }
         filterChain.doFilter(request,response);

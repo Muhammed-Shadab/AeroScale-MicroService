@@ -12,7 +12,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ProductClient {
 
-    private RestClient restClient;
+    private final RestClient restClient;
     private String BaseUrl = "http://localhost:8082";
 
 
