@@ -1,7 +1,10 @@
 package com.inventory.repository;
 
 import com.inventory.entity.Inventory;
+import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
@@ -15,5 +18,29 @@ public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
     Optional<Inventory> findByProductId(UUID productId);
     List<Inventory> findByProductIdIn(Collection<UUID> productIds); //12 prod...no n+1
 
+    @Modifying
+    @Query(value = """
+        UPDATE inventory_reservation
+        SET status = 'CONFIRMED',
+        updated_at = CURRENT_TIMESTAMP
+        WHERE id = :id
+        AND status = 'PENDING'
+    """, nativeQuery = true)
+    int confirmStock(@Param("id") UUID id);
+
+    @Modifying
+    @Query(value = """
+    UPDATE inventory
+    SET locked_stock = locked_stock - :quantity,
+        total_stock = total_stock - :quantity,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE product_id = :productId
+      AND locked_stock >= :quantity
+      AND total_stock >= :quantity
+    """, nativeQuery = true)
+    int reduceStock(
+            @Param("productId") UUID productId,
+            @Param("quantity") Integer quantity
+    );
 
 }

@@ -36,9 +36,6 @@ public class Inventory {
     @Column(nullable = false)
     private Integer lockedStock = 0;
 
-    // Concurrency Lock: product se yaha move kiya hai ise..
-    @Version
-    private Long version;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

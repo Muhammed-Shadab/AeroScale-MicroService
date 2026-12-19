@@ -13,6 +13,8 @@ public class RabbitConfig {
 
     public static final String ORDER_ACKNOWLEDGED = "order-acknowledged";
     public static final String ORDER_ACKNOWLEDGED_DLQ = "order-acknowledged.dlq";
+    public static final String PAYMENT_CONFIRMED = "payment-confirmed";
+    public static final String PAYMENT_CONFIRMED_DLQ = "payment-confirmed.dlq";
 
     @Bean
     public Queue orderAcknowledgedQueue() {
@@ -31,4 +33,18 @@ public class RabbitConfig {
     public MessageConverter rabbitJsonMessageConverter() {
         return new JacksonJsonMessageConverter();
     }
+
+    @Bean
+    public Queue paymentConfirmedQueue() {
+        return QueueBuilder.durable(PAYMENT_CONFIRMED)
+                .deadLetterExchange("")
+                .deadLetterRoutingKey(PAYMENT_CONFIRMED_DLQ)
+                .build();
+    }
+
+    @Bean
+    public Queue paymentConfirmedDlq() {
+        return QueueBuilder.durable(PAYMENT_CONFIRMED_DLQ).build();
+    }
+
 }

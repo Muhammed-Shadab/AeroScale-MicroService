@@ -25,16 +25,19 @@ public class StockReservationService {
     private static final String PRODUCT_PREFIX = "Products:";
     private static final String RECEIPT_PREFIX = "reservation:";
     private static final String DEADLINE_ZSET  = "reservation:deadlines";
+    private static final long CONFIRMED_TTL_SECONDS = 8640;
 
 
     private final StringRedisTemplate redis;
     private final DefaultRedisScript<Long> markOrderedScript;
     private final DefaultRedisScript<Long> releaseScript;
+    private final DefaultRedisScript<Long> confirmScript;
 
     public StockReservationService(StringRedisTemplate redis) {
         this.redis = redis;
         this.markOrderedScript = load("scripts/mark_ordered.lua", Long.class);
         this.releaseScript     = load("scripts/release_stock.lua", Long.class);
+        this.confirmScript     = load("scripts/confirm_order.lua", Long.class);
     }
 
     private static <T> DefaultRedisScript<T> load(String path, Class<T> resultType) {
@@ -84,6 +87,17 @@ public class StockReservationService {
         return runRelease("FORCE", orderId.toString());
     }
 
+    public int markConfirmed(UUID orderId) {
+        Long r = redis.execute(
+                confirmScript,
+                List.of(receiptKey(orderId), DEADLINE_ZSET),
+                member(orderId),
+                String.valueOf(CONFIRMED_TTL_SECONDS)
+        );
+        if (r == null) throw new RedisException("Connection with redis failed");
+        return r.intValue();
+    }
+
     private Integer runRelease( String mode, String orderId) {
         Long r = redis.execute(
                 releaseScript,
@@ -110,6 +124,7 @@ public class StockReservationService {
         return redis.opsForZSet()
                 .rangeByScore(DEADLINE_ZSET, 0, Instant.now().toEpochMilli(), 0, limit);
     }
+
 
     // Kharab/unparseable member ko ZSET se hatao, warna worker har second usi pe atkega
     public void dropMember(String member) {

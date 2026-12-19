@@ -10,4 +10,5 @@ public interface RabbitMqListener {
 
     public void cancelOrder(UUID orderId);
     public void markOrderInRedis(ReserveStock stockInfo);
+    public void confirmOrder(UUID orderId);
 }

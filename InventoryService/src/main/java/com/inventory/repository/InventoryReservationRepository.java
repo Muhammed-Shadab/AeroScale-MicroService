@@ -38,7 +38,6 @@ public interface InventoryReservationRepository extends JpaRepository<InventoryR
     )
     UPDATE inventory i
     SET locked_stock = i.locked_stock - er.quantity_locked,
-        version = i.version + 1,
         updated_at = NOW()
     FROM expired_res er
     WHERE i.product_id = er.product_id

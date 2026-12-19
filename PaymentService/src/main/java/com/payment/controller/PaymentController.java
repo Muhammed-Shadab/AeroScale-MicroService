@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.core.util.RecyclerPool;
 
 import java.util.UUID;
 
@@ -34,5 +35,11 @@ public class PaymentController {
             @AuthenticationPrincipal(expression = "id") UUID buyerId) throws Exception {
         paymentService.updatePaymentStatus(paymentUpdate, buyerId);
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/getRzrpOrderId/{orderId}")
+    public ResponseEntity<String> getRzrpayOrderId(@PathVariable UUID orderId,
+                                                   @AuthenticationPrincipal(expression = "id") UUID buyerId) {
+        return ResponseEntity.ok().body(paymentService.getRazorPayOrderId(orderId));
     }
 }

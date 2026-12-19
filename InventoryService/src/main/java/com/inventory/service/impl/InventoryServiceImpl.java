@@ -12,6 +12,7 @@ import com.inventory.config.RabbitConfig;
 import com.inventory.entity.Inventory;
 import com.inventory.entity.InventoryReservation;
 import com.inventory.entity.OutboxEvent;
+import com.inventory.exception.OrderGotCancelled;
 import com.inventory.exception.ProductIsNotAvailable;
 import com.inventory.repository.InventoryRepository;
 import com.inventory.repository.InventoryReservationRepository;
@@ -38,14 +39,12 @@ public class InventoryServiceImpl implements InventoryService {
 
     private final InventoryRepository inventoryRepository;
     private final InventoryReservationRepository reservationRepository;
-    private final ProductServiceClient productServiceClient;
-    private final SellerServiceClient sellerServiceClient;
     private final StockReservationService stockReservationService;
     private final OutboxRepository outboxRepository;
     private final JsonMapper jsonMapper;
 
     // Hardcoded for now...later tp application.properties
-    private static final int LOCK_TIMEOUT_MINUTES = 2;
+    private static final int LOCK_TIMEOUT_MINUTES = 7;
 
     @Override
     @Transactional
@@ -122,70 +121,71 @@ public class InventoryServiceImpl implements InventoryService {
                 .findByOrderIdAndStatus(orderId, InventoryReservation.ReservationStatus.PENDING);
 
         if (reservations.isEmpty()) {
-            log.warn("No pending reservations found for order: {}", orderId);
-            return; // Idempotent: already confirmed or expired
+            log.warn("Reservation is Cancelled  for order: {}", orderId);
+            throw new OrderGotCancelled("Order Is Cancelled Your Money will be refunded in 24 Hours");
         }
 
-        // 2. Saare distinct productIds
-        List<UUID> productIds = reservations.stream()
-                .map(InventoryReservation::getProductId)
-                .distinct()
-                .toList();
+        InventoryReservation reservation = reservations.get(0);
 
-        // 3. Inventory records ko SINGLE query me batch fetch
-        List<Inventory> inventoryList = inventoryRepository.findByProductIdIn(productIds);
-        Map<UUID, Inventory> inventoryMap = inventoryList.stream()
-                .collect(Collectors.toMap(Inventory::getProductId, Function.identity()));
+        if(inventoryRepository.confirmStock(reservation.getId()) == 0) {
+            throw new OrderGotCancelled("Order Is Cancelled Your Money will be refunded in 24 Hours");
+        }
+        inventoryRepository.reduceStock(reservation.getProductId(), reservation.getQuantityLocked());
+
+        // 2. Saare distinct productIds
+//        List<UUID> productIds = reservations.stream()
+//                .map(InventoryReservation::getProductId)
+//                .distinct()
+//                .toList();
+//
+//        // 3. Inventory records ko SINGLE query me batch fetch
+//        List<Inventory> inventoryList = inventoryRepository.findByProductIdIn(productIds);
+//        Map<UUID, Inventory> inventoryMap = inventoryList.stream()
+//                .collect(Collectors.toMap(Inventory::getProductId, Function.identity()));
 
         // 4. [HTTP CALL 1]: ProductService ko 1 batch call karke saari details
-        Map<UUID, ProductBatchInfo> productInfoMap = productServiceClient.getBatchProductInfo(productIds);
+//        Map<UUID, ProductBatchInfo> productInfoMap = productServiceClient.getBatchProductInfo(productIds);
 
         // 5. In-Memory Map: Seller ID -> Aggregated {revenue, fulfilledCount}
         // Agar order me ek hi seller ke 2 products hain toh unka total yahin jud jayega!
-        Map<UUID, UpdateSellerMetricsRequest> sellerUpdateMap = new HashMap<>();
+//        Map<UUID, UpdateSellerMetricsRequest> sellerUpdateMap = new HashMap<>();
 
-        for (InventoryReservation reservation : reservations) {
-            UUID productId = reservation.getProductId();
-            int quantity = reservation.getQuantityLocked();
+
+//            UUID productId = reservation.getProductId();
+//            int quantity = reservation.getQuantityLocked();
 
             // Deduct stock from Inventory
-            Inventory inventory = inventoryMap.get(productId);
-            if (inventory != null) {
-                inventory.setTotalStock(inventory.getTotalStock() - quantity);
-                inventory.setLockedStock(inventory.getLockedStock() - quantity);
-            }
 
-            //Seller metrics calculate karo
-            ProductBatchInfo productInfo = productInfoMap.get(productId);
-            if (productInfo != null && productInfo.getSellerId() != null) {
-                UUID sellerId = productInfo.getSellerId();
-                BigDecimal itemTotal = productInfo.getSalePrice().multiply(BigDecimal.valueOf(quantity));
 
-                // Seller map me aggregate (accumulate) karo
-                sellerUpdateMap.compute(sellerId, (key, existing) -> {
-                    if (existing == null) {
-                        return UpdateSellerMetricsRequest.builder()
-                                .sellerId(sellerId)
-                                .revenue(itemTotal)
-                                .fulfilledCount((long) quantity)
-                                .build();
-                    } else {
-                        existing.setRevenue(existing.getRevenue().add(itemTotal));
-                        existing.setFulfilledCount(existing.getFulfilledCount() + quantity);
-                        return existing;
-                    }
-                });
-            }
+        //Seller metrics calculate karo
+//            ProductBatchInfo productInfo = productInfoMap.get(productId);
+//            if (productInfo != null && productInfo.getSellerId() != null) {
+//                UUID sellerId = productInfo.getSellerId();
+//                BigDecimal itemTotal = productInfo.getSalePrice().multiply(BigDecimal.valueOf(quantity));
+//
+//                // Seller map me aggregate (accumulate) karo
+//                sellerUpdateMap.compute(sellerId, (key, existing) -> {
+//                    if (existing == null) {
+//                        return UpdateSellerMetricsRequest.builder()
+//                                .sellerId(sellerId)
+//                                .revenue(itemTotal)
+//                                .fulfilledCount((long) quantity)
+//                                .build();
+//                    } else {
+//                        existing.setRevenue(existing.getRevenue().add(itemTotal));
+//                        existing.setFulfilledCount(existing.getFulfilledCount() + quantity);
+//                        return existing;
+//                    }
+//                });
+//            }
 
-            //Mark reservation as CONFIRMED
-            reservation.setStatus(InventoryReservation.ReservationStatus.CONFIRMED);
-        }
+
 
         // 6. [HTTP CALL 2]: Seller ko 1 batch call karke sab update
-        if (!sellerUpdateMap.isEmpty()) {
-            List<UpdateSellerMetricsRequest> sellerUpdates = new ArrayList<>(sellerUpdateMap.values());
-            sellerServiceClient.batchUpdateSellerMetrics(sellerUpdates);
-        }
+//        if (!sellerUpdateMap.isEmpty()) {
+//            List<UpdateSellerMetricsRequest> sellerUpdates = new ArrayList<>(sellerUpdateMap.values());
+//            sellerServiceClient.batchUpdateSellerMetrics(sellerUpdates);
+//        }
 
         log.info("Batch stock confirmation & seller update completed successfully for order: {}", orderId);
     }

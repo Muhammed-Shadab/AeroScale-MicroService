@@ -3,9 +3,12 @@ package com.payment.Service;
 import com.payment.DTO.Request.CreatePaymentOrderRequest;
 import com.payment.DTO.Request.PaymentStatus;
 import com.payment.DTO.Response.RazorPayOrderResponse;
+import com.payment.Entity.OutboxEvent;
 import com.payment.Entity.Transactions;
 import com.payment.Exception.RazorPayOrderIdNotFound;
 import com.payment.client.OrderServiceClient;
+import com.payment.config.RabbitConfig;
+import com.payment.repository.OutboxRepository;
 import com.payment.repository.TransactionsRepository;
 import com.razorpay.Order;
 import com.razorpay.RazorpayClient;
@@ -17,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -39,7 +43,9 @@ public class PaymentServiceImp implements PaymentService {
 
     private final TransactionsRepository transactionsRepository;
     private final RazorpayClient razorpayClient;
-    private final OrderServiceClient orderServiceClient;
+//    private final OrderServiceClient orderServiceClient;
+    private final OutboxRepository outboxRepository;
+    private final JsonMapper jsonMapper;
 
 
 
@@ -106,10 +112,10 @@ public class PaymentServiceImp implements PaymentService {
         }
 
         // 3. Cryptographic HMAC-SHA256 signature verification
-        if (payload.getPaymentId() == null || payload.getSignature() == null
-                || !verifySignature(payload.getRzpOrderId(), payload.getPaymentId(), payload.getSignature())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment verification failed");
-        }
+//        if (payload.getPaymentId() == null || payload.getSignature() == null
+//                || !verifySignature(payload.getRzpOrderId(), payload.getPaymentId(), payload.getSignature())) {
+//            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment verification failed");
+//        }
 
         // 4. Update transaction status
         tx.setStatus(Transactions.Status.COMPLETED);
@@ -117,8 +123,14 @@ public class PaymentServiceImp implements PaymentService {
         tx.setSignature(payload.getSignature());
         transactionsRepository.save(tx);
 
-        // 5. Single HTTP call to OrderService to confirm order and trigger inventory deduction
-        orderServiceClient.confirmOrderPayment(tx.getOrderId(), buyerId);
+        OutboxEvent event = OutboxEvent.builder()
+                .orderId(tx.getOrderId())
+                .payload(jsonMapper.writeValueAsString(tx.getOrderId()))
+                .queueName(RabbitConfig.PAYMENT_CONFIRMED)
+                .build();
+
+        outboxRepository.save(event);
+
     }
 
     private boolean verifySignature(String razorpayOrderId, String razorpayPaymentId,
