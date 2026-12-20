@@ -3,8 +3,11 @@ package com.Order.service.impl;
 import com.Order.entity.ReleaseResult;
 import com.Order.entity.ReserveResponse;
 import com.Order.entity.ReserveStatus;
+import com.Order.exception.RedisException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
@@ -18,6 +21,7 @@ import java.util.UUID;
  * Sirf Redis se baat karta hai. Yaha koi business decision nahi hota
  * ("kab reserve karna hai", "kab order banana hai" -> ye OrderServiceImpl ka kaam hai).
  */
+@Slf4j
 @Service
 public class StockReservationService {
 
@@ -75,35 +79,48 @@ public class StockReservationService {
                 DEADLINE_ZSET
         );
 
-        List<?> res = redis.execute(
-                reserveScript,
-                keys,
-                String.valueOf(qty),
-                String.valueOf(now),
-                String.valueOf(zSetDeadLine),
-                String.valueOf(reciptDeadline),
-                member(orderId),
-                String.valueOf(prodId)
-        );
+        List<?> res;
+        try {
+            res = redis.execute(
+                    reserveScript,
+                    keys,
+                    String.valueOf(qty),
+                    String.valueOf(now),
+                    String.valueOf(zSetDeadLine),
+                    String.valueOf(reciptDeadline),
+                    member(orderId),
+                    String.valueOf(prodId)
+            );
+        } catch (DataAccessException e) {
+            // Redis down / timeout / script error. Kuch reserve nahi hua, isliye safe hai.
+            log.error("Redis reserve call failed for order {} product {}", orderId, prodId, e);
+            throw new RedisException("Redis error while reserving stock", ReserveStatus.ERROR, e);
+        }
 
         if (res == null || res.isEmpty()) {
             return new ReserveResponse(ReserveStatus.ERROR, null);
         }
 
-        int code = ((Number) res.get(0)).intValue();
+        try {
+            int code = ((Number) res.get(0)).intValue();
 
-        return switch (code) {
-            case 1  -> new ReserveResponse(ReserveStatus.RESERVED,
-                    UUID.fromString((String) res.get(1)));
-            case -1 -> new ReserveResponse(ReserveStatus.PRODUCT_NOT_FOUND, null);
-            case -2 -> new ReserveResponse(ReserveStatus.INSUFFICIENT_STOCK, null);
-            case -3 -> new ReserveResponse(ReserveStatus.ALREADY_RESERVED, null);
-            case -4 -> new ReserveResponse(ReserveStatus.INVALID_QUANTITY, null);
-            case -5 -> new ReserveResponse(ReserveStatus.EXCEEDS_USER_LIMIT, null);
-            case -6 -> new ReserveResponse(ReserveStatus.SALE_NOT_STARTED, null);
-            case -7 -> new ReserveResponse(ReserveStatus.SALE_ENDED, null);
-            default -> new ReserveResponse(ReserveStatus.ERROR, null);
-        };
+            return switch (code) {
+                case 1  -> new ReserveResponse(ReserveStatus.RESERVED,
+                        UUID.fromString((String) res.get(1)));
+                case -1 -> new ReserveResponse(ReserveStatus.PRODUCT_NOT_FOUND, null);
+                case -2 -> new ReserveResponse(ReserveStatus.INSUFFICIENT_STOCK, null);
+                case -3 -> new ReserveResponse(ReserveStatus.ALREADY_RESERVED, null);
+                case -4 -> new ReserveResponse(ReserveStatus.INVALID_QUANTITY, null);
+                case -5 -> new ReserveResponse(ReserveStatus.EXCEEDS_USER_LIMIT, null);
+                case -6 -> new ReserveResponse(ReserveStatus.SALE_NOT_STARTED, null);
+                case -7 -> new ReserveResponse(ReserveStatus.SALE_ENDED, null);
+                default -> new ReserveResponse(ReserveStatus.ERROR, null);
+            };
+        } catch (ClassCastException | IllegalArgumentException | IndexOutOfBoundsException e) {
+            // Lua script ne expected format mein response nahi diya (e.g. sellerId UUID nahi hai)
+            log.error("Unexpected reserve script response {} for order {} product {}", res, orderId, prodId, e);
+            return new ReserveResponse(ReserveStatus.ERROR, null);
+        }
     }
 
 

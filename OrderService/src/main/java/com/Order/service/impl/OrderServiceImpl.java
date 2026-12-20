@@ -16,18 +16,21 @@ import com.Order.repository.OutboxRepository;
 import com.Order.service.OrderService;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 
@@ -64,6 +67,16 @@ public class OrderServiceImpl implements OrderService {
             throw new EmptyCartException("Cannot place an order with an empty cart");
         }
 
+        // Ye teeno null/invalid hote toh aage NPE aata (aur wo bhi Redis seat lene ke BAAD). Pehle hi rok do.
+        if (cartItem.getProductId() == null) {
+            throw new OrderValidationException("Product id is required to place an order");
+        }
+        if (cartItem.getItemCount() <= 0) {
+            throw new OrderValidationException("Item count must be at least 1");
+        }
+        if (cartItem.getPricePerItem() == null) {
+            throw new OrderValidationException("Price per item is required to place an order");
+        }
 
         OrderAddress snapshotAddress = OrderAddress.builder()
                 .recipientName(request.getRecipientName())
@@ -128,15 +141,25 @@ public class OrderServiceImpl implements OrderService {
 
         order.setTotalAmount(calculatedTotal);
 
-        Orders savedOrder = orderRepository.save(order);
+        Orders savedOrder;
+        try {
+            savedOrder = orderRepository.save(order);
 
-        OutboxEvent event = OutboxEvent.builder()
-                .orderId(savedOrder.getId())
-                .payload(jsonMapper.writeValueAsString(reserveStock))
-                .queueName(RabbitConfig.ORDER_INTENT)
-                .build();
+            OutboxEvent event = OutboxEvent.builder()
+                    .orderId(savedOrder.getId())
+                    .payload(jsonMapper.writeValueAsString(reserveStock))
+                    .queueName(RabbitConfig.ORDER_INTENT)
+                    .build();
 
-        outboxRepository.save(event);
+            outboxRepository.save(event);
+        } catch (RuntimeException e) {
+            // Redis seat le chuke hain par order/outbox save nahi hua. Transaction rollback hoga, aur
+            // seat Inventory ka ReservationExpiryWorker deadline ke baad khud wapas kar dega.
+            log.error("Order {} could not be saved AFTER stock reservation (buyer {}, product {}). "
+                            + "Reservation will lapse via the expiry worker.",
+                    orderId, buyerId, cartItem.getProductId(), e);
+            throw e;
+        }
 
 //        paymentClient.createRazorPayOrder(new OrderDetails(savedOrder.getId(), savedOrder.getTotalAmount()));
         return ResponseEntity.status(HttpStatus.CREATED).body(orderId.toString());
@@ -146,7 +169,7 @@ public class OrderServiceImpl implements OrderService {
         ReserveResponse res = stockReservationService.reserve(buyerId, productId, itemCount,orderId);
 
         if (res.status() != ReserveStatus.RESERVED) {
-            throw new RedisException("Error while Reserving stock in Redis " + res.status());
+            throw new RedisException("Error while Reserving stock in Redis " + res.status(), res.status());
         }
         return res.sellerId();
     }
@@ -155,11 +178,11 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void cancelOrder(UUID buyerId, UUID orderId) {
         Orders order = orderRepository.findByIdAndBuyerId(orderId, buyerId)
-                .orElseThrow(() -> new RuntimeException("Order not found or access denied"));
+                .orElseThrow(() -> new OrderNotAvailabe("Order not found or access denied"));
 
         // We only allow cancellation if payment hasn't been confirmed yet
         if (order.getStatus() != Orders.OrderStatus.PENDING) {
-            throw new IllegalStateException("Only PENDING orders can be cancelled");
+            throw new InvalidOrderStateException("Only PENDING orders can be cancelled");
         }
 
         for (OrderItem item : order.getOrderItems()) {
@@ -183,10 +206,10 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void confirmOrder(UUID orderId, UUID buyerId) {
         Orders order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new RuntimeException("Order not found"));
+                .orElseThrow(() -> new OrderNotAvailabe("Order not found"));
 
         if (order.getStatus() != Orders.OrderStatus.PENDING) {
-            throw new IllegalStateException("Only PENDING orders can be confirmed");
+            throw new InvalidOrderStateException("Only PENDING orders can be confirmed");
         }
 
         // Tell the Vault to permanently deduct the physical stock
@@ -196,7 +219,13 @@ public class OrderServiceImpl implements OrderService {
 
         order.setStatus(Orders.OrderStatus.CONFIRMED);
 
-        inventoryClient.confirmStock(orderId);
+        try {
+            inventoryClient.confirmStock(orderId);
+        } catch (RestClientException e) {
+            // Exception upar jaane se transaction rollback hoga => order PENDING hi rahega
+            log.error("Inventory confirmStock failed for order {}, order stays PENDING", orderId, e);
+            throw e;
+        }
         orderRepository.save(order);
     }
 
@@ -225,6 +254,9 @@ public class OrderServiceImpl implements OrderService {
 
 
             Map<UUID, ProductInfo> productInfoMap = productClient.getProductInfo(new ArrayList<>(set));
+            if (productInfoMap == null) {
+                throw new ExternalServiceException("Product service returned no product details");
+            }
 
 
             List<String> orderIds = new ArrayList<>();
@@ -232,14 +264,22 @@ public class OrderServiceImpl implements OrderService {
                 orderIds.add(order.getId().toString());
             }
             Map<UUID, String> rzpIdMap = paymentClient.getRzrPayOrderId(orderIds);
+            if (rzpIdMap == null) {
+                throw new ExternalServiceException("Payment service returned no payment details");
+            }
 
             List<OrderResponse> contentList = new ArrayList<>();
             for (Orders order : orderList) {
                 List<OrderItemResponse> orderItemResponses = new ArrayList<>();
                 for (OrderItem orderItem : order.getOrderItems()) {
+                    ProductInfo productInfo = productInfoMap.get(orderItem.getProductId());
+                    if (productInfo == null) {
+                        throw new ExternalServiceException(
+                                "Product details not found for product " + orderItem.getProductId());
+                    }
                     orderItemResponses.add(OrderItemResponse.fromEntity(orderItem,
-                            productInfoMap.get(orderItem.getProductId()).getProductName(),
-                            productInfoMap.get(orderItem.getProductId()).getImageUrl()));
+                            productInfo.getProductName(),
+                            productInfo.getImageUrl()));
                 }
                 contentList.add(OrderResponse.fromEntity(order, rzpIdMap.get(order.getId()), key, null, orderItemResponses));
             }
@@ -263,7 +303,10 @@ public class OrderServiceImpl implements OrderService {
             UUID productId = oi.getProductId();
 
             Map<UUID, ProductInfo> productMap = productClient.getProductInfo(List.of(productId.toString()));
-            ProductInfo product = productMap.get(productId);
+            ProductInfo product = (productMap == null) ? null : productMap.get(productId);
+            if (product == null) {
+                throw new ExternalServiceException("Product details not found for product " + productId);
+            }
 
 
             ProductDetails productDetails = ProductDetails.builder()
@@ -296,14 +339,14 @@ public class OrderServiceImpl implements OrderService {
         OrderItem orderItem = orderItemRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotAvailabe("orderItem Record Not found!!"));
 
-        if(!productClient.IsProductExist(orderItem.getProductId())) {
+        if(!Boolean.TRUE.equals(productClient.IsProductExist(orderItem.getProductId()))) {
             throw new ProductIsNotAvailable("Only Owner can perform this transition!!");
         }
 
         if(orderItem.getStatus().toString().equals("PENDING")) throw new OrderValidationException("Order Is in Pending State!!");
         else if(orderItem.getStatus().toString().equals("CONFIRMED")) orderItem.setStatus(OrderItem.OrderItemStatus.SHIPPED);
         else if(orderItem.getStatus().toString().equals("SHIPPED")) orderItem.setStatus(OrderItem.OrderItemStatus.DELIVERED);
-        else throw new OrderNotAvailabe("Order is in " + orderItem.getStatus() + "status and bcz of this the transition is not possible");
+        else throw new InvalidOrderStateException("Order is in " + orderItem.getStatus() + "status and bcz of this the transition is not possible");
 
 
         return new ResponseEntity<>(HttpStatus.CREATED);
