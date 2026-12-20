@@ -70,17 +70,16 @@ public class InventoryServiceImpl implements InventoryService {
                 throw new AmqpRejectAndDontRequeueException("Reservation already exists with status: " + existing.get().getStatus());
             }
         }
-        // 2. Fetch inventory
-        Inventory inventory = inventoryRepository.findByProductId(stocks.getProductId())
-                .orElseThrow(() -> new AmqpRejectAndDontRequeueException("Product not found in inventory: " + stocks.getProductId()));
 
-        // 3. Availability Check
-        if (inventory.getAvailableStock() < stocks.getStock()) {
-            throw new IllegalStateException("Insufficient available stock for product: " + stocks.getProductId());
+        // Atomic compare-and-update. No Inventory entity is loaded or mutated.
+        int locked = inventoryRepository.lockStock(stocks.getProductId(), stocks.getStock());
+        if (locked != 1) {
+            // Throwing rolls back the reservation INSERT too.
+            throw new AmqpRejectAndDontRequeueException(
+                    "Inventory row missing or insufficient available stock. product=" + stocks.getProductId()
+                            + ", requested=" + stocks.getStock()
+            );
         }
-
-        // 4. Lock the stock
-        inventory.setLockedStock(inventory.getLockedStock() + stocks.getStock());
 
         // 5. Create reservation record
         InventoryReservation reservation = InventoryReservation.builder()

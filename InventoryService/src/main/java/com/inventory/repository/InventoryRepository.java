@@ -43,4 +43,19 @@ public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
             @Param("quantity") Integer quantity
     );
 
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+            UPDATE inventory
+            SET locked_stock = locked_stock + :quantity,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE product_id = :productId
+              AND :quantity > 0
+              AND locked_stock >= 0
+              AND total_stock - locked_stock >= :quantity
+            """, nativeQuery = true)
+    int lockStock(
+            @Param("productId") UUID productId,
+            @Param("quantity") Integer quantity
+    );
 }

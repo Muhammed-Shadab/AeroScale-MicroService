@@ -24,7 +24,7 @@ public class InventoryReservation {
     @Column(nullable = false, updatable = false)
     private UUID productId;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false, updatable = false , unique = true)
     private UUID orderId;
 
     @Column(nullable = false, updatable = false)
