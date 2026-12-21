@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface RabbitMqListener {
 
-    public void cancelOrder(UUID orderId);
+    public void cancelOrder(ReserveStock stock);
     public void markOrderInRedis(ReserveStock stockInfo);
     public void confirmOrder(UUID orderId);
 }

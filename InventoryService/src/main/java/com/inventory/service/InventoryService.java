@@ -30,7 +30,7 @@ public interface InventoryService {
     /**
      * Called by the Order Module if a buyer explicitly clicks "Cancel Order" before paying.
      */
-    void releaseStock(UUID orderId);
+    void releaseStock(ReserveStock stock);
 
     /**
      * Called by the Product Module when a new item is listed.

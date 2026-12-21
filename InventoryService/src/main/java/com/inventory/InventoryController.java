@@ -51,12 +51,12 @@ public class InventoryController {
         return ResponseEntity.status(HttpStatus.CREATED).body("Stocks Updated Succesfully");
     }
 
-    @PutMapping("/releaseStock/{orderId}")
-    public ResponseEntity<?> releaseStock(@PathVariable UUID orderId) {
-
-        rabbitService.cancelOrder(orderId);
-        return ResponseEntity.ok("Stock successfully released for order: " + orderId);
-    }
+//    @PutMapping("/releaseStock/{orderId}")
+//    public ResponseEntity<?> releaseStock(@PathVariable UUID orderId) {
+//
+//        rabbitService.cancelOrder(orderId);
+//        return ResponseEntity.ok("Stock successfully released for order: " + orderId);
+//    }
 
 
     @PutMapping("/confirmStock/{orderId}")

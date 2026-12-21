@@ -193,9 +193,19 @@ public class OrderServiceImpl implements OrderService {
 
         orderRepository.save(order);
 
+        OrderItem item = order.getOrderItems().get(0);
+
+        ReserveStock reserveStock = ReserveStock.builder()
+                .productId(item.getProductId())
+                .orderId(orderId.toString())
+                .stock(item.getQuantity())
+                .buyerId(buyerId)
+                .amount(item.getSubTotal())
+                .build();
+
         OutboxEvent event = OutboxEvent.builder()
                 .orderId(orderId)
-                .payload(jsonMapper.writeValueAsString(orderId.toString()))
+                .payload(jsonMapper.writeValueAsString(reserveStock))
                 .queueName(RabbitConfig.CANCEL_ORDER)
                 .build();
 

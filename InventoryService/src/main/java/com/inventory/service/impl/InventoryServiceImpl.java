@@ -21,6 +21,7 @@ import com.inventory.service.InventoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -42,6 +43,7 @@ public class InventoryServiceImpl implements InventoryService {
     private final StockReservationService stockReservationService;
     private final OutboxRepository outboxRepository;
     private final JsonMapper jsonMapper;
+    private final TransactionalService transactionalService;
 
     // Hardcoded for now...later tp application.properties
     private static final int LOCK_TIMEOUT_MINUTES = 7;
@@ -64,7 +66,7 @@ public class InventoryServiceImpl implements InventoryService {
 
         if (existing.isPresent()) {
             if (existing.get().getStatus() == InventoryReservation.ReservationStatus.PENDING) {
-                log.info("Stock already reserved for order: {} and product: {}", orderId, stocks.getProductId());
+//                log.info("Stock already reserved for order: {} and product: {}", orderId, stocks.getProductId());
                 return; // Already locked for this order, skip locking again
             } else {
                 throw new AmqpRejectAndDontRequeueException("Reservation already exists with status: " + existing.get().getStatus());
@@ -120,7 +122,7 @@ public class InventoryServiceImpl implements InventoryService {
                 .findByOrderIdAndStatus(orderId, InventoryReservation.ReservationStatus.PENDING);
 
         if (existing.isEmpty()) {
-            log.warn("Reservation is Cancelled  for order: {}", orderId);
+            //log.warn("Reservation is Cancelled  for order: {}", orderId);
             throw new OrderGotCancelled("Order Is Cancelled Your Money will be refunded in 24 Hours");
         }
 
@@ -191,49 +193,36 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    @Transactional
-    public void releaseStock(UUID orderId) {
+    public void releaseStock(ReserveStock stock) {
+        UUID orderId = UUID.fromString(stock.getOrderId());
         if (orderId == null) {
             throw new IllegalArgumentException("OrderId cannot be null");
         }
 
-        // 1. khali pending
+
         Optional<InventoryReservation> existing = reservationRepository
-                .findByOrderIdAndStatus(orderId, InventoryReservation.ReservationStatus.PENDING);
+                .findByOrderId(orderId);
 
         if (existing.isEmpty()) {
-            Optional<InventoryReservation> e = reservationRepository.findByOrderId(orderId);
-            if(e.isEmpty())
-                log.warn("No reservations found for cancelled order: {}", orderId);
-            return; // Idempotent: already cancelled or already expired
+            InventoryReservation reservation = InventoryReservation.builder()
+                    .productId(stock.getProductId())
+                    .orderId(orderId)
+                    .quantityLocked(stock.getStock())
+                    .status(InventoryReservation.ReservationStatus.CANCELLED)
+                    .expiresAt(Instant.now().plus(0, ChronoUnit.MINUTES))
+                    .build();
+
+            try{
+                reservationRepository.save(reservation);
+            } catch (DataIntegrityViolationException ex) {
+                releaseStock(stock);
+                return;
+            }
+            //log.warn("No reservations found for cancelled order: {}", orderId);
+        }else {
+            transactionalService.reduceStock(existing.get());
         }
 
-        InventoryReservation reservation = existing.get();
-
-        // CAS stops duplicate cancellation and cancel-vs-confirm races.
-        int transitioned = reservationRepository.markCancelledIfPending(reservation.getId());
-        if (transitioned == 1) {
-            int decremented = inventoryRepository.releaseLockedStock(
-                    reservation.getProductId(),
-                    reservation.getQuantityLocked()
-            );
-
-            if (decremented != 1) {
-
-                // Throwing rolls back the status transition and every prior release
-                // in this order transaction. No Math.max(0, ...) masking.
-                throw new IllegalStateException(
-                        "Cannot release locked stock: counter is lower than reservation quantity. "
-                                + "order=" + orderId
-                                + ", product=" + reservation.getProductId()
-                                + ", quantity=" + reservation.getQuantityLocked()
-                );
-            }
-            else System.out.println("properly Cancelled bro!!!!!!");
-        }else throw new IllegalStateException("Cannot Release the stock bcz its not in pending state");
-
-
-        log.info("Successfully released stock for order: {}", orderId);
     }
 
     @Override
