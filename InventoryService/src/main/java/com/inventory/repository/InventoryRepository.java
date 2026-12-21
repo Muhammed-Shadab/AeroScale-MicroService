@@ -58,4 +58,19 @@ public interface InventoryRepository extends JpaRepository<Inventory, UUID> {
             @Param("productId") UUID productId,
             @Param("quantity") Integer quantity
     );
+
+    /** Atomically returns a pending reservation's quantity to available stock. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+            UPDATE inventory
+            SET locked_stock = locked_stock - :quantity,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE product_id = :productId
+              AND :quantity > 0
+              AND locked_stock >= :quantity
+            """, nativeQuery = true)
+    int releaseLockedStock(
+            @Param("productId") UUID productId,
+            @Param("quantity") Integer quantity
+    );
 }

@@ -1,6 +1,7 @@
 package com.inventory.service.impl;
 
 import com.inventory.entity.ReleaseResult;
+import com.inventory.exception.ReciptNotFoundException;
 import com.inventory.exception.RedisException;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,14 +63,14 @@ public class StockReservationService {
     //    true  = order bana sakte ho
     //    false = seat gayi (worker release kar chuka) -> order MAT banao
     // =====================================================================
-    public boolean markOrdered( UUID orderId) {
+    public boolean markOrdered( UUID orderId) throws ReciptNotFoundException{
 
         Long r = redis.execute(
                 markOrderedScript,
                 List.of(receiptKey(orderId))
         );
         if(r == null) throw new RedisException("There is Some Error while communicating with redis server");
-        else if(r == 0) throw new AmqpRejectAndDontRequeueException("Receipt not found for order " + orderId);
+        else if(r == 0) throw new ReciptNotFoundException("Receipt not found for order " + orderId);
         return true;
     }
 

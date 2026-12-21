@@ -27,13 +27,13 @@ public class CheckoutRequest {
 
         private CartInfo cartInfo;
 
-        @NotNull(message = "RecipentName Cannot be Empty")
+
         private String RecipientName;
 
-        @NotNull(message = "Recipient Phone number cannot be null")
+
         private String RecipientPhoneNo;
 
-        @NotNull(message = "Recipient Phone number cannot be null")
+
         private String AddressLine1;
 
 

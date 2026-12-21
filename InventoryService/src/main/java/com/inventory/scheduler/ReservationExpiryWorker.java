@@ -46,7 +46,7 @@ public class ReservationExpiryWorker {
                 UUID orderId = UUID.fromString(member);
 
                 Integer result = reservationService.releaseIfPending(orderId);
-                log.info("Expiry {} -> {}", member, result);
+                //log.info("Expiry {} -> {}", member, result);
                 if(result > 0){
                     if(!inventoryService.doesReservationExists(orderId)) {
                         reservationService.releaseForOrder(orderId);

@@ -44,12 +44,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "Reservation service is temporarily unavailable. Please try again shortly.", request, ex);
     }
 
-    // Thrown from the reservation flow (e.g. receipt / product not found, reservation already finalised)
-    @ExceptionHandler(AmqpRejectAndDontRequeueException.class)
-    public ResponseEntity<ApiError> handleRejected(AmqpRejectAndDontRequeueException ex, WebRequest request) {
-        return build(HttpStatus.CONFLICT, ex.getMessage(), request, ex);
-    }
-
     // ------------------------------------------------------------------
     // Generic Java exceptions thrown by the service layer
     // ------------------------------------------------------------------

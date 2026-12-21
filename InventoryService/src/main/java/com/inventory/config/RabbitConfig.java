@@ -1,7 +1,9 @@
 package com.inventory.config;
 
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.amqp.listener.ConditionalRejectingErrorHandler;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
@@ -78,5 +80,27 @@ public class RabbitConfig {
     public Queue paymentConfirmedDlq() {
         return QueueBuilder.durable(PAYMENT_CONFIRMED_DLQ).build();
     }
+
+//    @Bean
+//    public ConditionalRejectingErrorHandler errorHandler() {
+//        return new ConditionalRejectingErrorHandler(new ConditionalRejectingErrorHandler.DefaultExceptionStrategy() {
+//            @Override
+//            public boolean isFatal(Throwable t) {
+//                if (causedByReject(t)) {
+//                    return true; // treat as fatal => rejected without logging full stack trace
+//                }
+//                return super.isFatal(t);
+//            }
+//
+//            private boolean causedByReject(Throwable t) {
+//                for (Throwable c = t; c != null; c = c.getCause()) {
+//                    if (c instanceof AmqpRejectAndDontRequeueException) {
+//                        return true;
+//                    }
+//                }
+//                return false;
+//            }
+//        });
+//    }
 
 }

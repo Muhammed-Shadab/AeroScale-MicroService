@@ -116,15 +116,16 @@ public class InventoryServiceImpl implements InventoryService {
         }
 
         // 1. Order ke saare PENDING reservations fetch
-        List<InventoryReservation> reservations = reservationRepository
+        Optional<InventoryReservation> existing = reservationRepository
                 .findByOrderIdAndStatus(orderId, InventoryReservation.ReservationStatus.PENDING);
 
-        if (reservations.isEmpty()) {
+        if (existing.isEmpty()) {
             log.warn("Reservation is Cancelled  for order: {}", orderId);
             throw new OrderGotCancelled("Order Is Cancelled Your Money will be refunded in 24 Hours");
         }
 
-        InventoryReservation reservation = reservations.get(0);
+
+        InventoryReservation reservation = existing.get();
 
         if(inventoryRepository.confirmStock(reservation.getId()) == 0) {
             throw new OrderGotCancelled("Order Is Cancelled Your Money will be refunded in 24 Hours");
@@ -197,38 +198,42 @@ public class InventoryServiceImpl implements InventoryService {
         }
 
         // 1. khali pending
-        List<InventoryReservation> reservations = reservationRepository
+        Optional<InventoryReservation> existing = reservationRepository
                 .findByOrderIdAndStatus(orderId, InventoryReservation.ReservationStatus.PENDING);
 
-        if (reservations.isEmpty()) {
-            log.warn("No pending reservations found for cancelled order: {}", orderId);
+        if (existing.isEmpty()) {
+            Optional<InventoryReservation> e = reservationRepository.findByOrderId(orderId);
+            if(e.isEmpty())
+                log.warn("No reservations found for cancelled order: {}", orderId);
             return; // Idempotent: already cancelled or already expired
         }
 
-        // 2. Collect all productIds in a Set to avoid duplicates
-        Set<UUID> productIds = reservations.stream()
-                .map(InventoryReservation::getProductId)
-                .collect(Collectors.toSet());
+        InventoryReservation reservation = existing.get();
 
+        // CAS stops duplicate cancellation and cancel-vs-confirm races.
+        int transitioned = reservationRepository.markCancelledIfPending(reservation.getId());
+        if (transitioned == 1) {
+            int decremented = inventoryRepository.releaseLockedStock(
+                    reservation.getProductId(),
+                    reservation.getQuantityLocked()
+            );
 
-        // 3. Batch fetch kro Inventories in 1 single query
-        List<Inventory> inventoryList = inventoryRepository.findByProductIdIn(productIds);
+            if (decremented != 1) {
 
-        Map<UUID, Inventory> inventoryMap = inventoryList.stream()
-                .collect(Collectors.toMap(Inventory::getProductId, Function.identity()));
-
-        // 4. Releasing lock foreach item
-        for (InventoryReservation reservation : reservations) {
-            Inventory inventory = inventoryMap.get(reservation.getProductId());
-            if (inventory != null) {
-                int newLockedStock = Math.max(0, inventory.getLockedStock() - reservation.getQuantityLocked());
-                inventory.setLockedStock(newLockedStock);
+                // Throwing rolls back the status transition and every prior release
+                // in this order transaction. No Math.max(0, ...) masking.
+                throw new IllegalStateException(
+                        "Cannot release locked stock: counter is lower than reservation quantity. "
+                                + "order=" + orderId
+                                + ", product=" + reservation.getProductId()
+                                + ", quantity=" + reservation.getQuantityLocked()
+                );
             }
+            else System.out.println("properly Cancelled bro!!!!!!");
+        }else throw new IllegalStateException("Cannot Release the stock bcz its not in pending state");
 
-            reservation.setStatus(InventoryReservation.ReservationStatus.CANCELLED);
-        }
 
-        log.info("Successfully released stock for order: {} (Total items released: {})", orderId, reservations.size());
+        log.info("Successfully released stock for order: {}", orderId);
     }
 
     @Override

@@ -21,7 +21,7 @@ public interface InventoryReservationRepository extends JpaRepository<InventoryR
     // Used for our idempotency check
     Optional<InventoryReservation> findByOrderIdAndProductId(UUID orderId, UUID productId);
 
-    List<InventoryReservation> findByOrderIdAndStatus(UUID orderId, InventoryReservation.ReservationStatus status);
+    Optional<InventoryReservation> findByOrderIdAndStatus(UUID orderId, InventoryReservation.ReservationStatus status);
 
     boolean existsByOrderId(UUID orderId);
 
@@ -43,4 +43,18 @@ public interface InventoryReservationRepository extends JpaRepository<InventoryR
     WHERE i.product_id = er.product_id
     """, nativeQuery = true)
     int expireReservationAndReleaseStock(@Param("reservationId") UUID reservationId);
+
+
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+            UPDATE inventory_reservation
+            SET status = 'CANCELLED',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = :reservationId
+              AND status = 'PENDING'
+            """, nativeQuery = true)
+    int markCancelledIfPending(@Param("reservationId") UUID reservationId);
+
+    Optional<InventoryReservation> findByOrderId(UUID orderId);
 }
