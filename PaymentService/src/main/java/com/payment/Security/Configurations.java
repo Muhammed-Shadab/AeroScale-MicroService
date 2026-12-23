@@ -38,6 +38,8 @@ public class Configurations {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // Razorpay ke paas JWT nahi hota; is URL ki security HMAC signature se hoti hai
+                        .requestMatchers(HttpMethod.POST, "/api/pay/webhook").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

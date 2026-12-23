@@ -46,7 +46,7 @@ public class PaymentServiceImp implements PaymentService {
 //    private final OrderServiceClient orderServiceClient;
     private final OutboxRepository outboxRepository;
     private final JsonMapper jsonMapper;
-
+    private final PaymentCompletionService paymentCompletionService;
 
 
     @Override
@@ -95,43 +95,26 @@ public class PaymentServiceImp implements PaymentService {
                 .orElseThrow(() -> new RazorPayOrderIdNotFound("RazorPay Order Id not found"));
     }
 
-    @Override
-    @Transactional
-    public void updatePaymentStatus(PaymentStatus payload, UUID buyerId) {
-        Transactions tx = transactionsRepository.findByRazorpayOrderId(payload.getRzpOrderId())
-                .orElseThrow(() -> new RazorPayOrderIdNotFound("RazorPay Order Id not found"));
+@Override
+@Transactional
+public void updatePaymentStatus(PaymentStatus payload, UUID buyerId) throws Exception {
+    Transactions tx = transactionsRepository.findByRazorpayOrderId(payload.getRzpOrderId())
+            .orElseThrow(() -> new RazorPayOrderIdNotFound("RazorPay Order Id not found"));
 
 
-        if (!tx.getBuyerId().equals(buyerId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied: Order does not belong to buyer");
-        }
-
-        //Idempotency....Return immediately if already completed
-        if (tx.getStatus() == Transactions.Status.COMPLETED) {
-            return;
-        }
-
-        // 3. Cryptographic HMAC-SHA256 signature verification
-//        if (payload.getPaymentId() == null || payload.getSignature() == null
-//                || !verifySignature(payload.getRzpOrderId(), payload.getPaymentId(), payload.getSignature())) {
-//            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment verification failed");
-//        }
-
-        // 4. Update transaction status
-        tx.setStatus(Transactions.Status.COMPLETED);
-        tx.setPaymentId(payload.getPaymentId());
-        tx.setSignature(payload.getSignature());
-        transactionsRepository.save(tx);
-
-        OutboxEvent event = OutboxEvent.builder()
-                .orderId(tx.getOrderId())
-                .payload(jsonMapper.writeValueAsString(tx.getOrderId()))
-                .queueName(RabbitConfig.PAYMENT_CONFIRMED)
-                .build();
-
-        outboxRepository.save(event);
-
+    if (!tx.getBuyerId().equals(buyerId)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied: Order does not belong to buyer");
     }
+
+    // Signature verify: iske bina koi bhi logged-in buyer bina pay kiye order COMPLETED kar sakta hai
+    if (payload.getPaymentId() == null || payload.getSignature() == null
+            || !verifySignature(payload.getRzpOrderId(), payload.getPaymentId(), payload.getSignature())) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment verification failed");
+    }
+
+    // Webhook bhi yahi method use karta hai, isliye race wahan handle hoti hai
+    paymentCompletionService.complete(tx, payload.getPaymentId(), payload.getSignature());
+}
 
     private boolean verifySignature(String razorpayOrderId, String razorpayPaymentId,
                                     String razorpaySignature) throws Exception {
