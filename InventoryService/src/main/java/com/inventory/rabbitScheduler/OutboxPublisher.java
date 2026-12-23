@@ -1,6 +1,8 @@
 package com.inventory.rabbitScheduler;
 
 import com.inventory.entity.OutboxEvent;
+import com.inventory.entity.OutboxKafkaEvent;
+import com.inventory.repository.OutboxKafkaRepository;
 import com.inventory.repository.OutboxRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +27,8 @@ public class OutboxPublisher {
 
     private final OutboxRepository outboxRepository;
     private final RabbitTemplate rabbitTemplate;
+
+    private final OutboxKafkaRepository outboxKafkaRepository;
 
     @Scheduled(fixedDelayString = "${outbox.poll-ms:5000}")
     @Transactional
@@ -59,4 +63,14 @@ public class OutboxPublisher {
             }
         }
     }
+
+    @Scheduled(fixedDelayString = "${outbox.poll-ms:5000}")
+    @Transactional
+    public void publishPendingKafka() {
+        for (OutboxKafkaEvent event : outboxKafkaRepository.lockPendingBatchKafka()) {
+
+        }
+    }
+
+
 }

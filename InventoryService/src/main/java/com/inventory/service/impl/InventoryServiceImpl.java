@@ -12,11 +12,15 @@ import com.inventory.config.RabbitConfig;
 import com.inventory.entity.Inventory;
 import com.inventory.entity.InventoryReservation;
 import com.inventory.entity.OutboxEvent;
+import com.inventory.entity.OutboxKafkaEvent;
 import com.inventory.exception.OrderGotCancelled;
 import com.inventory.exception.ProductIsNotAvailable;
 import com.inventory.exception.ReciptNotFoundException;
+import com.inventory.kafka.KafkaTopicConfig;
+import com.inventory.kafka.OrderCompletedEvent;
 import com.inventory.repository.InventoryRepository;
 import com.inventory.repository.InventoryReservationRepository;
+import com.inventory.repository.OutboxKafkaRepository;
 import com.inventory.repository.OutboxRepository;
 import com.inventory.service.InventoryService;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +47,7 @@ public class InventoryServiceImpl implements InventoryService {
     private final InventoryReservationRepository reservationRepository;
     private final StockReservationService stockReservationService;
     private final OutboxRepository outboxRepository;
+    private final OutboxKafkaRepository outboxKafkaRepository;
     private final JsonMapper jsonMapper;
     private final TransactionalService transactionalService;
 
@@ -133,6 +138,23 @@ public class InventoryServiceImpl implements InventoryService {
             throw new OrderGotCancelled("Order Is Cancelled Your Money will be refunded in 24 Hours");
         }
         inventoryRepository.reduceStock(reservation.getProductId(), reservation.getQuantityLocked());
+
+        OrderCompletedEvent event = OrderCompletedEvent.builder()
+                .orderId(orderId.toString())
+                .product(reservation.getProductId().toString())
+                .quantity(reservation.getQuantityLocked())
+                .build();
+
+        OutboxKafkaEvent e = OutboxKafkaEvent.builder()
+                .Key(orderId.toString())
+                .payload(jsonMapper.writeValueAsString(event))
+                .TopicName(KafkaTopicConfig.TOPIC)
+                .build();
+
+        outboxKafkaRepository.save(e);
+
+
+
 
         // 2. Saare distinct productIds
 //        List<UUID> productIds = reservations.stream()
