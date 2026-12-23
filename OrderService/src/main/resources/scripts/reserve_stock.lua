@@ -13,7 +13,7 @@
 -- ARGV[6] = productId
 
 local info = redis.call('HMGET', KEYS[1],
-    'sellerId', 'availableStock', 'maxItemPerUser', 'startTime', 'endTime')
+    'sellerId', 'availableStock', 'maxItemPerUser', 'startTime', 'endTime','price')
 
 local sellerId = info[1]
 
@@ -26,6 +26,7 @@ local stock   = tonumber(info[2])
 local maxItem = tonumber(info[3])
 local start   = tonumber(info[4])
 local finish  = tonumber(info[5])
+local price = tonumber(info[6])
 
 local want = tonumber(ARGV[1])
 local now  = tonumber(ARGV[2])
@@ -73,4 +74,4 @@ redis.call('EXPIRE', KEYS[2], tonumber(ARGV[4]))
 -- deadline ZSET: expiry worker isi se pata karta hai "kiska order-banne ka time khatam hua"
 redis.call('ZADD', KEYS[3], ARGV[3], ARGV[5])
 
-return {1, sellerId}
+return {1, sellerId, tostring(price)}

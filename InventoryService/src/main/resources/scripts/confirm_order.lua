@@ -27,7 +27,7 @@ end
 
 if st == 'ORDERED' then
     redis.call('HSET', KEYS[1], 'status', 'CONFIRMED')
-    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))   -- 2hr TTL ko 24hr se replace
+    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))   -- 15min TTL ko 24hr se replace
     redis.call('ZREM', KEYS[2], ARGV[1])               -- deadline worker ko ab isse kaam nahi
     return 1
 end

@@ -14,6 +14,7 @@ import com.inventory.entity.InventoryReservation;
 import com.inventory.entity.OutboxEvent;
 import com.inventory.exception.OrderGotCancelled;
 import com.inventory.exception.ProductIsNotAvailable;
+import com.inventory.exception.ReciptNotFoundException;
 import com.inventory.repository.InventoryRepository;
 import com.inventory.repository.InventoryReservationRepository;
 import com.inventory.repository.OutboxRepository;
@@ -119,13 +120,12 @@ public class InventoryServiceImpl implements InventoryService {
 
         // 1. Order ke saare PENDING reservations fetch
         Optional<InventoryReservation> existing = reservationRepository
-                .findByOrderIdAndStatus(orderId, InventoryReservation.ReservationStatus.PENDING);
+                .findByOrderId(orderId);
 
         if (existing.isEmpty()) {
             //log.warn("Reservation is Cancelled  for order: {}", orderId);
-            throw new OrderGotCancelled("Order Is Cancelled Your Money will be refunded in 24 Hours");
+            throw new ReciptNotFoundException("Some Unexpected error occcured");
         }
-
 
         InventoryReservation reservation = existing.get();
 
@@ -189,7 +189,6 @@ public class InventoryServiceImpl implements InventoryService {
 //            sellerServiceClient.batchUpdateSellerMetrics(sellerUpdates);
 //        }
 
-        log.info("Batch stock confirmation & seller update completed successfully for order: {}", orderId);
     }
 
     @Override

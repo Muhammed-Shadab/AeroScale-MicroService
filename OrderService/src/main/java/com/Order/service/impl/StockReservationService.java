@@ -106,7 +106,7 @@ public class StockReservationService {
 
             return switch (code) {
                 case 1  -> new ReserveResponse(ReserveStatus.RESERVED,
-                        UUID.fromString((String) res.get(1)));
+                        List.of((String) res.get(1), (String) res.get(2)));
                 case -1 -> new ReserveResponse(ReserveStatus.PRODUCT_NOT_FOUND, null);
                 case -2 -> new ReserveResponse(ReserveStatus.INSUFFICIENT_STOCK, null);
                 case -3 -> new ReserveResponse(ReserveStatus.ALREADY_RESERVED, null);

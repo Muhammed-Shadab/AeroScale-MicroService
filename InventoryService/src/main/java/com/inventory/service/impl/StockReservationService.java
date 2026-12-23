@@ -26,7 +26,7 @@ public class StockReservationService {
     private static final String PRODUCT_PREFIX = "Products:";
     private static final String RECEIPT_PREFIX = "reservation:";
     private static final String DEADLINE_ZSET  = "reservation:deadlines";
-    private static final long CONFIRMED_TTL_SECONDS = 8640;
+    private static final long CONFIRMED_TTL_SECONDS = 900;
 
 
     private final StringRedisTemplate redis;

@@ -13,6 +13,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -44,26 +45,31 @@ public class ActivateProducts {
         if(!uuidList.isEmpty()) {
             Map<UUID, List<Integer>> stocksMetadata = inventoryClient.getTotalStockThatAdded(uuidList);
 
-            Map<String,Map<String,String>> mapToStore = new HashMap<>();
-
 
             productList.forEach((Product p) -> {
+                String key = "Products:" + p.getId();
 
                 Map<String, String> map = Map.of(
                         "sellerId",       p.getSellerId().toString(),
                         "availableStock", String.valueOf(stocksMetadata.get(p.getId()).get(1)),
+                        "price", String.valueOf(p.getPrice()),
                         "maxItemPerUser", String.valueOf(p.getMaxItemsPerUser()),
                         "startTime",      String.valueOf(p.getStartTime().toEpochMilli()),
                         "endTime",        String.valueOf(p.getEndTime().toEpochMilli())
+
                 );
 
-                mapToStore.put("Products:" + p.getId(), map);
+                redisTemplate.opsForHash().putAll(key, map);
+
+                Duration ttl = Duration.between(
+                    p.getStartTime(),
+                        p.getEndTime()
+                ).plusHours(1);
+
+                redisTemplate.expire(key, ttl);
+
             });
 
-            for(String m: mapToStore.keySet()) {
-                redisTemplate.opsForHash().putAll(m, mapToStore.get(m));
-            }
-            log.debug("Added " + mapToStore.size() + " Records in the redis");
 
         }
 

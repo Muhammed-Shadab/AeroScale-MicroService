@@ -110,11 +110,13 @@ public class OrderServiceImpl implements OrderService {
         //here we are supppose to update the redis
         // and get the product info so that we can create the order items with seller id etc
 
-        UUID sellerId = validateFromRedis(buyerId, cartItem.getProductId(), cartItem.getItemCount(),orderId);
+        List<String> redisResponse = validateFromRedis(buyerId, cartItem.getProductId(), cartItem.getItemCount(),orderId);
+        UUID sellerId = UUID.fromString(redisResponse.get(0));
+        Integer costPerUnit = Integer.parseInt(redisResponse.get(1));
+        BigDecimal unitPrice = BigDecimal.valueOf(costPerUnit);
 
+        if(!cartItem.getPricePerItem().equals(unitPrice)) throw  new OrderValidationException("The frontend price doesnt match with the actual price!!!!");
 
-
-        BigDecimal unitPrice = cartItem.getPricePerItem();
 
         BigDecimal subTotal = unitPrice.multiply(BigDecimal.valueOf(cartItem.getItemCount()));
 
@@ -165,13 +167,13 @@ public class OrderServiceImpl implements OrderService {
         return ResponseEntity.status(HttpStatus.CREATED).body(orderId.toString());
     }
 
-    private UUID validateFromRedis(UUID buyerId, UUID productId, int itemCount,UUID orderId) {
+    private List<String> validateFromRedis(UUID buyerId, UUID productId, int itemCount,UUID orderId) {
         ReserveResponse res = stockReservationService.reserve(buyerId, productId, itemCount,orderId);
 
         if (res.status() != ReserveStatus.RESERVED) {
             throw new RedisException("Error while Reserving stock in Redis " + res.status(), res.status());
         }
-        return res.sellerId();
+        return res.info();
     }
 
     @Override

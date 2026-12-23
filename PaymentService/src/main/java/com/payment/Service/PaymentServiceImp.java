@@ -97,7 +97,7 @@ public class PaymentServiceImp implements PaymentService {
 
     @Override
     @Transactional
-    public void updatePaymentStatus(PaymentStatus payload, UUID buyerId) throws Exception {
+    public void updatePaymentStatus(PaymentStatus payload, UUID buyerId) {
         Transactions tx = transactionsRepository.findByRazorpayOrderId(payload.getRzpOrderId())
                 .orElseThrow(() -> new RazorPayOrderIdNotFound("RazorPay Order Id not found"));
 

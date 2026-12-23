@@ -15,6 +15,8 @@ public class RabbitConfig {
     public static final String ORDER_ACKNOWLEDGED_DLQ = "order-acknowledged.dlq";
     public static final String PAYMENT_CONFIRMED = "payment-confirmed";
     public static final String PAYMENT_CONFIRMED_DLQ = "payment-confirmed.dlq";
+    public static final String REFUND_INTENT = "refund-intent";
+    public static final String REFUND_INTENT_DLQ = "refund-intent.dlq";
 
     @Bean
     public Queue orderAcknowledgedQueue() {
@@ -46,5 +48,19 @@ public class RabbitConfig {
     public Queue paymentConfirmedDlq() {
         return QueueBuilder.durable(PAYMENT_CONFIRMED_DLQ).build();
     }
+
+    @Bean
+    public Queue refundIntentQueue() {
+        return QueueBuilder.durable(REFUND_INTENT)
+                .deadLetterExchange("")
+                .deadLetterRoutingKey(REFUND_INTENT_DLQ)
+                .build();
+    }
+
+    @Bean
+    public Queue refundIntentDlq() {
+        return QueueBuilder.durable(REFUND_INTENT_DLQ).build();
+    }
+
 
 }
