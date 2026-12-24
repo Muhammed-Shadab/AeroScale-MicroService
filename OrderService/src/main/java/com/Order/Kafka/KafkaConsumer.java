@@ -2,6 +2,7 @@ package com.Order.Kafka;
 
 import com.Order.entity.ProcessedEvent;
 import com.Order.repository.ProcessedEventRepository;
+import com.Order.service.OrderService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -20,13 +21,15 @@ public class KafkaConsumer {
 
     private final ProcessedEventRepository processed;
     private final Map<String, Consumer<String>> handlers;
+    private final OrderService orderService;
 
-    public KafkaConsumer(ProcessedEventRepository processed, JsonMapper jsonMapper) {
+    public KafkaConsumer(ProcessedEventRepository processed, JsonMapper jsonMapper , OrderService orderService) {
         this.processed = processed;
         // event_type -> class + handler
         this.handlers = Map.of(
                 EventTypes.ORDER_COMPLETED,
-                json -> onCreated(jsonMapper.readValue(json, OrderCompletedEvent.class)));
+                json -> orderService.confirmOrder(jsonMapper.readValue(json, OrderCompletedEvent.class)));
+        this.orderService = orderService;
     }
 
     @Transactional
@@ -38,7 +41,6 @@ public class KafkaConsumer {
         String type = new String(typeHeader, java.nio.charset.StandardCharsets.UTF_8);
 
         if (processed.existsById(eventId)) {
-            log.info("Skipping duplicate event {}", eventId);
             return;
         }
         Consumer<String> handler = handlers.get(type);

@@ -1,5 +1,6 @@
 package com.Order.service;
 
+import com.Order.Kafka.OrderCompletedEvent;
 import com.Order.dto.request.CheckoutRequest;
 import com.Order.dto.response.OrdersResponseOfBuyer;
 import com.Order.dto.response.SellerOrderResponse;
@@ -20,7 +21,7 @@ public interface OrderService {
     void cancelOrder(UUID buyerId, UUID orderId);
 
     // Simulates a successful payment webhook : we do not have a payment service right now, for now we just simulate.
-    void confirmOrder(UUID orderId, UUID id);
+    void confirmOrder(OrderCompletedEvent event);
 
     OrdersResponseOfBuyer getOrderOfBuyer(UUID id, Pageable pageable,  Orders.OrderStatus status);
 

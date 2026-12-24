@@ -85,12 +85,12 @@ public class OrderController {
     }
 
 
-    @PutMapping("/internal/confirm/{orderId}")
-    public ResponseEntity<Void> confirmOrderInternal(
-            @PathVariable UUID orderId,
-            @RequestParam UUID buyerId) {
-        orderService.confirmOrder(orderId, buyerId);
-        return ResponseEntity.ok().build();
-    }
+//    @PutMapping("/internal/confirm/{orderId}")
+//    public ResponseEntity<Void> confirmOrderInternal(
+//            @PathVariable UUID orderId,
+//            @RequestParam UUID buyerId) {
+//        orderService.confirmOrder(orderId, buyerId);
+//        return ResponseEntity.ok().build();
+//    }
 
 }

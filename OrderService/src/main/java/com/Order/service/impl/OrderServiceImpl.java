@@ -4,6 +4,7 @@ import com.Order.Client.BuyerClient;
 import com.Order.Client.InventoryClient;
 import com.Order.Client.PaymentClient;
 import com.Order.Client.ProductClient;
+import com.Order.Kafka.OrderCompletedEvent;
 import com.Order.dto.request.*;
 import com.Order.dto.response.*;
 
@@ -216,7 +217,8 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public void confirmOrder(UUID orderId, UUID buyerId) {
+    public void confirmOrder(OrderCompletedEvent event) {
+        UUID orderId = UUID.fromString(event.orderId());
         Orders order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotAvailabe("Order not found"));
 
@@ -231,13 +233,7 @@ public class OrderServiceImpl implements OrderService {
 
         order.setStatus(Orders.OrderStatus.CONFIRMED);
 
-        try {
-            inventoryClient.confirmStock(orderId);
-        } catch (RestClientException e) {
-            // Exception upar jaane se transaction rollback hoga => order PENDING hi rahega
-            log.error("Inventory confirmStock failed for order {}, order stays PENDING", orderId, e);
-            throw e;
-        }
+
         orderRepository.save(order);
     }
 
