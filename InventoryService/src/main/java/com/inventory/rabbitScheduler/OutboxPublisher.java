@@ -64,13 +64,5 @@ public class OutboxPublisher {
         }
     }
 
-    @Scheduled(fixedDelayString = "${outbox.poll-ms:5000}")
-    @Transactional
-    public void publishPendingKafka() {
-        for (OutboxKafkaEvent event : outboxKafkaRepository.lockPendingBatchKafka()) {
-
-        }
-    }
-
 
 }

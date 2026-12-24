@@ -16,34 +16,33 @@ import java.util.UUID;
 @Table(name = "outbox_kafka_event", indexes = @Index(name = "idx_outbox_status_created", columnList = "status, createdAt"))
 public class OutboxKafkaEvent {
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id; // gives the publishing order
 
-    @Column(nullable = false, updatable = false)
-    private String Key;
+    private String eventId;
+    private String aggregateId;
+    private String eventType;
 
-    @Column(nullable = false, updatable = false)
-    private String TopicName;
-
-    @Column(nullable = false, updatable = false, columnDefinition = "text")
+    @Column(length = 4000)
     private String payload;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10)
-    @Builder.Default
-    private OutboxEvent.Status status = OutboxEvent.Status.PENDING;
-
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
+    private Instant sentAt; // null = not sent yet
 
-    private Instant sentAt;
 
-    public enum Status { PENDING, SENT }
 
-    @PrePersist
-    void init() {
-        createdAt = Instant.now();
+    public OutboxKafkaEvent(String aggregateId, String eventType, String payload) {
+        this.eventId = UUID.randomUUID().toString();
+        this.aggregateId = aggregateId;
+        this.eventType = eventType;
+        this.payload = payload;
+        this.createdAt = Instant.now();
     }
+
+    public void markSent() {
+        this.sentAt = Instant.now();
+    }
+
 
 
 }

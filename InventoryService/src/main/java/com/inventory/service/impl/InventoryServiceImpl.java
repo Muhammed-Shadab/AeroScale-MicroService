@@ -16,6 +16,7 @@ import com.inventory.entity.OutboxKafkaEvent;
 import com.inventory.exception.OrderGotCancelled;
 import com.inventory.exception.ProductIsNotAvailable;
 import com.inventory.exception.ReciptNotFoundException;
+import com.inventory.kafka.EventTypes;
 import com.inventory.kafka.KafkaTopicConfig;
 import com.inventory.kafka.OrderCompletedEvent;
 import com.inventory.repository.InventoryRepository;
@@ -145,11 +146,7 @@ public class InventoryServiceImpl implements InventoryService {
                 .quantity(reservation.getQuantityLocked())
                 .build();
 
-        OutboxKafkaEvent e = OutboxKafkaEvent.builder()
-                .Key(orderId.toString())
-                .payload(jsonMapper.writeValueAsString(event))
-                .TopicName(KafkaTopicConfig.TOPIC)
-                .build();
+        OutboxKafkaEvent e = new OutboxKafkaEvent(orderId.toString(), EventTypes.ORDER_COMPLETED, jsonMapper.writeValueAsString(event));
 
         outboxKafkaRepository.save(e);
 
