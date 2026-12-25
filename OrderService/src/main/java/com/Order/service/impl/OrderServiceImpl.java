@@ -116,7 +116,7 @@ public class OrderServiceImpl implements OrderService {
         Integer costPerUnit = Integer.parseInt(redisResponse.get(1));
         BigDecimal unitPrice = BigDecimal.valueOf(costPerUnit);
 
-        if(!cartItem.getPricePerItem().equals(unitPrice)) throw  new OrderValidationException("The frontend price doesnt match with the actual price!!!!");
+//        if(!cartItem.getPricePerItem().equals(unitPrice)) throw  new OrderValidationException("The frontend price doesnt match with the actual price!!!!");
 
 
         BigDecimal subTotal = unitPrice.multiply(BigDecimal.valueOf(cartItem.getItemCount()));

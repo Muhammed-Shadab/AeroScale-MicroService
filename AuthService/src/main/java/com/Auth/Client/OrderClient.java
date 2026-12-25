@@ -29,7 +29,7 @@ public class OrderClient {
 
     public OrderInfo getOrderInfoByOrderId(String orderId) {
         return restClient.get()
-                .uri(BaseUrl + "/getOrderInfo/{orderId}", orderId)
+                .uri(BaseUrl + "/api/v1/orders/getOrderInfo/{orderId}", orderId)
                 .retrieve()
                 .body(OrderInfo.class);
 
