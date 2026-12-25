@@ -1,6 +1,7 @@
 package com.Order.controller;
 
 import com.Order.dto.request.CheckoutRequest;
+import com.Order.dto.response.OrderInfo;
 import com.Order.dto.response.OrdersResponseOfBuyer;
 import com.Order.dto.response.SellerOrderResponse;
 import com.Order.entity.OrderItem;
@@ -82,6 +83,11 @@ public class OrderController {
                                                         , @PathVariable Instant end
                                                        ,@AuthenticationPrincipal(expression = "id") UUID id) {
         return orderService.getOrdersOfThisDuration(start, end, id);
+    }
+
+    @GetMapping("/getOrderInfo/{orderId}")
+    public ResponseEntity<OrderInfo> getOrderInfo(@PathVariable UUID orderId) {
+        return ResponseEntity.ok(orderService.getOrderInfo(orderId));
     }
 
 

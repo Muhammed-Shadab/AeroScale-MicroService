@@ -1,5 +1,6 @@
 package com.Auth.Client;
 
+import com.Auth.BuyerModule.DTO.Request.OrderInfo;
 import com.Auth.SellerModule.DTO.Response.OrderItemResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.ParameterizedTypeReference;
@@ -26,4 +27,11 @@ public class OrderClient {
 
     }
 
+    public OrderInfo getOrderInfoByOrderId(String orderId) {
+        return restClient.get()
+                .uri(BaseUrl + "/getOrderInfo/{orderId}", orderId)
+                .retrieve()
+                .body(OrderInfo.class);
+
+    }
 }

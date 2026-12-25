@@ -2,6 +2,7 @@ package com.Order.service;
 
 import com.Order.Kafka.OrderCompletedEvent;
 import com.Order.dto.request.CheckoutRequest;
+import com.Order.dto.response.OrderInfo;
 import com.Order.dto.response.OrdersResponseOfBuyer;
 import com.Order.dto.response.SellerOrderResponse;
 import com.Order.entity.OrderItem;
@@ -30,4 +31,6 @@ public interface OrderService {
     ResponseEntity<?> updateOrderStatus(UUID id, UUID orderId);
 
     List<OrderItem> getOrdersOfThisDuration(Instant start, Instant end, UUID id);
+
+    OrderInfo getOrderInfo(UUID orderId);
 }

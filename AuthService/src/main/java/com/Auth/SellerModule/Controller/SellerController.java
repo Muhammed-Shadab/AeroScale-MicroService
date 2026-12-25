@@ -41,10 +41,10 @@ public class SellerController {
         return ResponseEntity.ok(sellerService.getDataForAnalytics(id, days));
     }
 
-    @PutMapping("/internal/batch-update-metrics")
-    public ResponseEntity<Void> batchUpdateSellerMetrics(@RequestBody List<UpdateSellerMetricsRequest> updates) {
-        sellerService.batchUpdateRevenueAndFulfilled(updates);
-        return ResponseEntity.ok().build();
-    }
+//    @PutMapping("/internal/batch-update-metrics")
+//    public ResponseEntity<Void> batchUpdateSellerMetrics(@RequestBody List<UpdateSellerMetricsRequest> updates) {
+//        sellerService.batchUpdateRevenueAndFulfilled(updates);
+//        return ResponseEntity.ok().build();
+//    }
 
 }

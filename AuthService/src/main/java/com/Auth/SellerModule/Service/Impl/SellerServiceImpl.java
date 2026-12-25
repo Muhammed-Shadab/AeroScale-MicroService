@@ -1,10 +1,12 @@
 package com.Auth.SellerModule.Service.Impl;
 
 
+import com.Auth.BuyerModule.DTO.Request.OrderInfo;
 import com.Auth.BuyerModule.DTO.Request.ProductDetails;
 import com.Auth.Client.OrderClient;
 import com.Auth.Client.ProductClient;
 import com.Auth.Exceptions.BuyerException.RequiredThingsNotFoundException;
+import com.Auth.Kafka.OrderCompletedEvent;
 import com.Auth.SellerModule.DTO.Request.UpdateProfileRequest;
 import com.Auth.SellerModule.DTO.Request.UpdateSellerMetricsRequest;
 import com.Auth.SellerModule.DTO.Response.*;
@@ -16,6 +18,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.swing.text.html.Option;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -163,33 +166,13 @@ public class SellerServiceImpl implements SellerService {
 
     @Override
     @Transactional
-    public void batchUpdateRevenueAndFulfilled(List<UpdateSellerMetricsRequest> updates) {
-        if (updates == null || updates.isEmpty()) return;
+    public void batchUpdateRevenueAndFulfilled(OrderCompletedEvent event) {
+        if (event == null) return;
 
-        // 1. Saare seller IDs
-        List<UUID> sellerIds = updates.stream()
-                .map(UpdateSellerMetricsRequest::getSellerId)
-                .toList();
+        OrderInfo orderInfo = orderClient.getOrderInfoByOrderId(event.orderId());
 
-        // 2. Single DB Query me saare sellers fetch
-        List<Seller> sellers = sellerRepository.findAllById(sellerIds);
-        Map<UUID, Seller> sellerMap = sellers.stream()
-                .collect(Collectors.toMap(Seller::getId, Function.identity()));
+        sellerRepository.updateSellerStats(orderInfo.getSellerId(), orderInfo.getPrice(), orderInfo.getCount(), Instant.now());
 
-        // 3. In-memory update
-        for (UpdateSellerMetricsRequest update : updates) {
-            Seller seller = sellerMap.get(update.getSellerId());
-            if (seller != null) {
-                if (update.getRevenue() != null) {
-                    seller.setTotalRevenew(seller.getTotalRevenew().add(update.getRevenue()));
-                }
-                if (update.getFulfilledCount() != null) {
-                    seller.setTotalOrdersFullFilled(seller.getTotalOrdersFullFilled() + update.getFulfilledCount());
-                }
-            }
-        }
-
-        sellerRepository.saveAll(sellers);
     }
 
     public List<TopProductsAnalytics> getTopProductsForAnalytics(List<OrderItemResponse> orderItemList) {

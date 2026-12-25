@@ -1,6 +1,7 @@
 package com.Auth.SellerModule.Service;
 
 
+import com.Auth.Kafka.OrderCompletedEvent;
 import com.Auth.SellerModule.DTO.Request.UpdateProfileRequest;
 import com.Auth.SellerModule.DTO.Request.UpdateSellerMetricsRequest;
 import com.Auth.SellerModule.DTO.Response.AnalyticsResponse;
@@ -19,5 +20,5 @@ public interface SellerService {
 
     AnalyticsResponse getDataForAnalytics(UUID id, int days);
 
-    void batchUpdateRevenueAndFulfilled(List<UpdateSellerMetricsRequest> updates);
+    void batchUpdateRevenueAndFulfilled(OrderCompletedEvent event);
 }

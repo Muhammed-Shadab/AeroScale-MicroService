@@ -363,4 +363,20 @@ public class OrderServiceImpl implements OrderService {
     public List<OrderItem> getOrdersOfThisDuration(Instant start, Instant end, UUID id) {
         return orderItemRepository.getOrOrderItemsBetweenThisDuration(id, start, end);
     }
+
+    @Override
+    public OrderInfo getOrderInfo(UUID orderId) {
+        Optional<Orders> existing = orderRepository.findById(orderId);
+        if(existing.isEmpty()) return null;
+
+        Orders order = existing.get();
+
+        OrderInfo res = OrderInfo.builder()
+                .sellerId(order.getOrderItems().get(0).getSellerId())
+                .price(order.getTotalAmount())
+                .count(order.getOrderItems().get(0).getQuantity())
+                .build();
+
+        return res;
+    }
 }
