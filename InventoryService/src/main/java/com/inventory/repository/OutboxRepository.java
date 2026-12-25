@@ -14,7 +14,7 @@ public interface OutboxRepository extends JpaRepository<OutboxEvent, UUID> {
             SELECT * FROM outbox_event
             WHERE status = 'PENDING'
             ORDER BY created_at
-            LIMIT 50
+            LIMIT 75
             FOR UPDATE SKIP LOCKED
             """, nativeQuery = true)
     List<OutboxEvent> lockPendingBatch();

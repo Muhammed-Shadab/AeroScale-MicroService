@@ -30,9 +30,9 @@ public class OutboxPublisher {
 
     private final OutboxKafkaRepository outboxKafkaRepository;
 
-    @Scheduled(fixedDelayString = "${outbox.poll-ms:5000}")
+    @Scheduled(fixedDelayString = "${outbox.poll-ms:1000}")
     @Transactional
-    public void publishPending() {
+    public void publishPending(){
         for (OutboxEvent event : outboxRepository.lockPendingBatch()) {
             try {
                 Message message = MessageBuilder

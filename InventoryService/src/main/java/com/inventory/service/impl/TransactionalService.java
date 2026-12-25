@@ -35,7 +35,6 @@ public class TransactionalService {
                                 + ", quantity=" + reservation.getQuantityLocked()
                 );
             }
-            else System.out.println("properly Cancelled bro!!!!!!");
         }else throw new IllegalStateException("Cannot Release the stock bcz its not in pending state");
     }
 

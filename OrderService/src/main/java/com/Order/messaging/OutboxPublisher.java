@@ -26,7 +26,7 @@ public class OutboxPublisher {
     private final OutboxRepository outboxRepository;
     private final RabbitTemplate rabbitTemplate;
 
-    @Scheduled(fixedDelayString = "${outbox.poll-ms:5000}")
+    @Scheduled(fixedDelayString = "${outbox.poll-ms:1000}")
     @Transactional
     public void publishPending() {
         for (OutboxEvent event : outboxRepository.lockPendingBatch()) {
