@@ -68,7 +68,7 @@ public class StockReservationService {
     // =====================================================================
     // 1) RESERVE: seat lo (stock ghatao + PENDING receipt + deadline ZSET entry)
     // =====================================================================
-    public ReserveResponse reserve(UUID userId, UUID prodId, int qty,UUID orderId) {
+    public ReserveResponse reserve(UUID userId, UUID prodId, int qty,UUID orderId , String idemKey) {
         long now       = Instant.now().toEpochMilli();
         long zSetDeadLine  = now + orderWindowSeconds * 1000L;
         long reciptDeadline = receiptTtlSeconds;
@@ -76,7 +76,9 @@ public class StockReservationService {
         List<String> keys = List.of(
                 PRODUCT_PREFIX + prodId,
                 receiptKey(orderId),
-                DEADLINE_ZSET
+                DEADLINE_ZSET,
+                "idem:" + userId + ":" + idemKey,
+                "userqty:" + prodId + ":" + userId
         );
 
         List<?> res;
@@ -114,6 +116,7 @@ public class StockReservationService {
                 case -5 -> new ReserveResponse(ReserveStatus.EXCEEDS_USER_LIMIT, null);
                 case -6 -> new ReserveResponse(ReserveStatus.SALE_NOT_STARTED, null);
                 case -7 -> new ReserveResponse(ReserveStatus.SALE_ENDED, null);
+                case -8 -> new ReserveResponse(ReserveStatus.DUPLICATE_REQUEST, List.of((String) res.get(1)));
                 default -> new ReserveResponse(ReserveStatus.ERROR, null);
             };
         } catch (ClassCastException | IllegalArgumentException | IndexOutOfBoundsException e) {
@@ -121,6 +124,12 @@ public class StockReservationService {
             log.error("Unexpected reserve script response {} for order {} product {}", res, orderId, prodId, e);
             return new ReserveResponse(ReserveStatus.ERROR, null);
         }
+    }
+
+    public void rollback(UUID orderId) {
+        redis.execute(releaseScript,
+                List.of(PRODUCT_PREFIX, receiptKey(orderId), DEADLINE_ZSET),
+                member(orderId), "ROLLBACK");
     }
 
 

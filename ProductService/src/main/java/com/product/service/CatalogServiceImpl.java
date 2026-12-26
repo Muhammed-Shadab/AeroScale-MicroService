@@ -77,38 +77,6 @@ public class CatalogServiceImpl implements CatalogService {
         return CatalogResponse.fromEntity(product, stock.get(1));
     }
 
-//    @Override
-//    @Transactional(readOnly = true)
-//    public Page<CatalogResponse> getFlashSaleCatalog(SaleState state, int page, int size) {
-//        int safePage = Math.max(page, 0);
-//        int safeSize = Math.min(Math.max(size, 1), 50);
-//
-//        // LIVE: jo pehle khatam hogi wo pehle. UPCOMING: jo pehle shuru hogi wo pehle
-//        Sort sort = Sort.by(state == SaleState.LIVE ? "endTime" : "startTime").ascending();
-//        Page<FlashSale> sales = flashSaleService.findSalesPage(state, PageRequest.of(safePage, safeSize, sort));
-//
-//        List<UUID> ids = sales.getContent().stream().map(FlashSale::getProductId).toList();
-//        Map<UUID, Product> products = productRepository.findAllById(ids).stream()
-//                .collect(Collectors.toMap(Product::getId, Function.identity()));
-//        Map<UUID, Integer> stock = stockFor(products.values());
-//        Instant now = Instant.now();
-//
-//        List<CatalogResponse> content = new ArrayList<>();
-//        for (FlashSale sale : sales.getContent()) {
-//            Product p = products.get(sale.getProductId());
-//            // archived/draft product ka sale card nahi dikhana
-//            if (p == null || p.getStatus() != ProductStatus.ACTIVE) continue;
-//            content.add(CatalogResponse.fromEntity(p, stock.getOrDefault(p.getId(), 0),
-//                    FlashSaleInfo.from(sale, p.getPinventoryRepository.findByProductIdIn(ids).stream()
-//                .collect(Collectors.toMap(Inventory::getProductId, Inventory::getAvailableStock));rice(), now)));
-//        }
-//        return new PageImpl<>(content, sales.getPageable(), sales.getTotalElements());
-//    }
-//
-//    private FlashSaleInfo infoOrNull(FlashSale sale, Product product, Instant now) {
-//        return sale == null ? null : FlashSaleInfo.from(sale, product.getPrice(), now);
-//    }
-//
     private Map<UUID, Integer> stockFor(List<Product> products) {
         List<UUID> idx = products.stream().map(Product::getId).toList();
         if (idx.isEmpty()) return Map.of();

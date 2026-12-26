@@ -151,8 +151,6 @@ public class InventoryServiceImpl implements InventoryService {
         outboxKafkaRepository.save(e);
 
 
-
-
         // 2. Saare distinct productIds
 //        List<UUID> productIds = reservations.stream()
 //                .map(InventoryReservation::getProductId)
@@ -292,6 +290,7 @@ public class InventoryServiceImpl implements InventoryService {
         if (additionalQuantity <= 0) {
             throw new IllegalArgumentException("Restock quantity must be strictly greater than zero");
         }
+
 
         Inventory inventory = inventoryRepository.findByProductId(productId)
                 .orElseThrow(() -> new IllegalStateException("Inventory ledger not found for this product"));

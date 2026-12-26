@@ -52,7 +52,7 @@ public class ActivateProducts {
                 Map<String, String> map = Map.of(
                         "sellerId",       p.getSellerId().toString(),
                         "availableStock", String.valueOf(stocksMetadata.get(p.getId()).get(1)),
-                        "price", String.valueOf(p.getPrice()),
+                        "price", String.valueOf(p.getSalePrice()),
                         "maxItemPerUser", String.valueOf(p.getMaxItemsPerUser()),
                         "startTime",      String.valueOf(p.getStartTime().toEpochMilli()),
                         "endTime",        String.valueOf(p.getEndTime().toEpochMilli())

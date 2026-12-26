@@ -50,15 +50,15 @@ public class OrderServiceImpl implements OrderService {
     private final StockReservationService stockReservationService;
     private final JsonMapper jsonMapper;
     private final OutboxRepository outboxRepository;
+    private final TransactionalService transactionalService;
 
+
+//    @Transactional(rollbackFor = Exception.class)
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public ResponseEntity<String> createOrder(UUID buyerId, CheckoutRequest request){
 
-        // 1. IDEMPOTENCY GUARD: Check if this checkout attempt already succeeded
-        Optional<Orders> existingOrder = orderRepository.findByIdempotencyKey(request.getIdempotencyKey());
-        if (existingOrder.isPresent()) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Order Already Exist");
+        if (request.getIdempotencyKey() == null || request.getIdempotencyKey().isBlank()) {
+            throw new OrderValidationException("Idempotency key is required");
         }
 
         // 2. Fetch Cart
@@ -111,66 +111,82 @@ public class OrderServiceImpl implements OrderService {
         //here we are supppose to update the redis
         // and get the product info so that we can create the order items with seller id etc
 
-        List<String> redisResponse = validateFromRedis(buyerId, cartItem.getProductId(), cartItem.getItemCount(),orderId);
-        UUID sellerId = UUID.fromString(redisResponse.get(0));
-        Integer costPerUnit = Integer.parseInt(redisResponse.get(1));
-        BigDecimal unitPrice = BigDecimal.valueOf(costPerUnit);
+        ReserveResponse res = stockReservationService.reserve(
+                buyerId, cartItem.getProductId(), cartItem.getItemCount(), orderId, request.getIdempotencyKey());
 
-//        if(!cartItem.getPricePerItem().equals(unitPrice)) throw  new OrderValidationException("The frontend price doesnt match with the actual price!!!!");
+        if (res.status() == ReserveStatus.DUPLICATE_REQUEST) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("Order Already Exist");
+        }
+        if (res.status() != ReserveStatus.RESERVED) {
+            throw new RedisException("Error while Reserving stock in Redis " + res.status(), res.status());
+        }
 
+        try{
 
-        BigDecimal subTotal = unitPrice.multiply(BigDecimal.valueOf(cartItem.getItemCount()));
+            List<String> redisResponse = res.info();
+            UUID sellerId = UUID.fromString(redisResponse.get(0));
 
-        calculatedTotal = calculatedTotal.add(subTotal);
+            BigDecimal unitPrice = new BigDecimal(redisResponse.get(1));
 
-        ReserveStock reserveStock = ReserveStock.builder()
-                .productId(cartItem.getProductId())
-                .orderId(orderId.toString())
-                .stock(cartItem.getItemCount())
-                .buyerId(buyerId)
-                .amount(calculatedTotal)
-                .build();
-
-        OrderItem orderItem = OrderItem.builder()
-                .productId(cartItem.getProductId())
-                .quantity(cartItem.getItemCount())
-                .unitPriceAtPurchase(unitPrice)
-                .sellerId(sellerId)
-                .subTotal(subTotal)
-                .build();
-
-        order.addOrderItem(orderItem);
+        if(cartItem.getPricePerItem().compareTo(unitPrice) != 0) throw  new OrderValidationException("The frontend price doesnt match with the actual price!!!!");
 
 
-        order.setTotalAmount(calculatedTotal);
+            BigDecimal subTotal = unitPrice.multiply(BigDecimal.valueOf(cartItem.getItemCount()));
 
-        Orders savedOrder;
-        try {
-            savedOrder = orderRepository.save(order);
+            calculatedTotal = calculatedTotal.add(subTotal);
+
+            ReserveStock reserveStock = ReserveStock.builder()
+                    .productId(cartItem.getProductId())
+                    .orderId(orderId.toString())
+                    .stock(cartItem.getItemCount())
+                    .buyerId(buyerId)
+                    .amount(calculatedTotal)
+                    .build();
+
+            OrderItem orderItem = OrderItem.builder()
+                    .productId(cartItem.getProductId())
+                    .quantity(cartItem.getItemCount())
+                    .unitPriceAtPurchase(unitPrice)
+                    .sellerId(sellerId)
+                    .subTotal(subTotal)
+                    .build();
+
+            order.addOrderItem(orderItem);
+
+
+            order.setTotalAmount(calculatedTotal);
 
             OutboxEvent event = OutboxEvent.builder()
-                    .orderId(savedOrder.getId())
+                    .orderId(order.getId())
                     .payload(jsonMapper.writeValueAsString(reserveStock))
                     .queueName(RabbitConfig.ORDER_INTENT)
                     .build();
 
-            outboxRepository.save(event);
-        } catch (RuntimeException e) {
-            // Redis seat le chuke hain par order/outbox save nahi hua. Transaction rollback hoga, aur
-            // seat Inventory ka ReservationExpiryWorker deadline ke baad khud wapas kar dega.
-            log.error("Order {} could not be saved AFTER stock reservation (buyer {}, product {}). "
-                            + "Reservation will lapse via the expiry worker.",
-                    orderId, buyerId, cartItem.getProductId(), e);
+            transactionalService.CheckoutTransaction(order , reserveStock , event);
+        }
+        catch (RuntimeException e){
+            try {
+                stockReservationService.rollback(orderId);   // stock + quota + idem key wapas
+            } catch (RuntimeException ex) {
+                log.error("Rollback failed for order {}", orderId, ex);  // expiry worker 90s me sambhal lega
+            }
             throw e;
         }
+
+
 
 //        paymentClient.createRazorPayOrder(new OrderDetails(savedOrder.getId(), savedOrder.getTotalAmount()));
         return ResponseEntity.status(HttpStatus.CREATED).body(orderId.toString());
     }
 
-    private List<String> validateFromRedis(UUID buyerId, UUID productId, int itemCount,UUID orderId) {
-        ReserveResponse res = stockReservationService.reserve(buyerId, productId, itemCount,orderId);
+    private List<String> validateFromRedis(UUID buyerId, UUID productId, int itemCount,UUID orderId, UUID idempotencyKey) {
+        ReserveResponse res = stockReservationService.reserve(
+                buyerId, productId, itemCount, orderId, idempotencyKey.toString());
 
+        if (res.status() == ReserveStatus.DUPLICATE_REQUEST) {
+//            return ResponseEntity.status(HttpStatus.CONFLICT).body("Order Already Exist");
+            return List.of("order already exist");
+        }
         if (res.status() != ReserveStatus.RESERVED) {
             throw new RedisException("Error while Reserving stock in Redis " + res.status(), res.status());
         }

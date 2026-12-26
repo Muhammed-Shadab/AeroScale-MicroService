@@ -45,11 +45,11 @@ public class InventoryController {
         return ResponseEntity.status(HttpStatus.CREATED).body("stock successfully updated");
     }
 
-    @PostMapping("/updateStock")
-    public ResponseEntity<?> updateStock(@RequestBody ReserveStock stocks) {
-        rabbitService.markOrderInRedis(stocks);
-        return ResponseEntity.status(HttpStatus.CREATED).body("Stocks Updated Succesfully");
-    }
+//    @PostMapping("/updateStock")
+//    public ResponseEntity<?> updateStock(@RequestBody ReserveStock stocks) {
+//        rabbitService.markOrderInRedis(stocks);
+//        return ResponseEntity.status(HttpStatus.CREATED).body("Stocks Updated Succesfully");
+//    }
 
 //    @PutMapping("/releaseStock/{orderId}")
 //    public ResponseEntity<?> releaseStock(@PathVariable UUID orderId) {
@@ -64,5 +64,7 @@ public class InventoryController {
         inventoryService.confirmStock(orderId);
         return ResponseEntity.ok("Stock confirmed for order: " + orderId);
     }
+
+
 
 }

@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -289,6 +290,22 @@ public class ProductExceptionHandler {
                 "Internal Server Error",
                 "An unexpected error occurred. Please try again later.",
                 "INTERNAL_SERVER_ERROR",
+                request
+        );
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ProblemDetail handleResponseStatusException(
+            ResponseStatusException ex,
+            HttpServletRequest request) {
+
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+
+        return build(
+                status,
+                status.getReasonPhrase(),
+                ex.getReason() != null ? ex.getReason() : "Request could not be processed.",
+                "REQUEST_REJECTED",
                 request
         );
     }

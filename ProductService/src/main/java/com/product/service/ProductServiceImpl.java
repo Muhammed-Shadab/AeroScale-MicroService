@@ -15,10 +15,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
@@ -101,7 +104,22 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public void restockProduct(UUID productId, RestockRequest request, UUID sellerId) {
-        fetchProduct(productId, sellerId);
+        Product product = fetchProduct(productId, sellerId);
+
+        Instant now = Instant.now();
+        Instant l = product.getStartTime().minus(Duration.ofMinutes(10));
+        Instant r = product.getStartTime();
+
+        if (now.isAfter(l) && now.isBefore(r)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "You cannot update stock now. Please wait for the sale to go live."
+            );
+        }
+
+
+
         inventoryClient.addStock(productId, request.quantity());
     }
 
