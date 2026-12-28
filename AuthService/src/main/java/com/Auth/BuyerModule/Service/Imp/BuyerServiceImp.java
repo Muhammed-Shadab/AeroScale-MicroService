@@ -2,14 +2,10 @@ package com.Auth.BuyerModule.Service.Imp;
 
 import com.Auth.BuyerModule.DTO.Request.AddAddressRequest;
 import com.Auth.BuyerModule.DTO.Request.BuyerProfileUpdateRequest;
-import com.Auth.BuyerModule.DTO.Request.CheckoutRequest;
 import com.Auth.BuyerModule.DTO.Response.AddAddressResponse;
 import com.Auth.BuyerModule.DTO.Response.BuyerProfileResponse;
-import com.Auth.BuyerModule.DTO.Response.CartResponse;
 import com.Auth.BuyerModule.Entity.Buyer;
 import com.Auth.BuyerModule.Entity.BuyerAddress;
-import com.Auth.BuyerModule.Service.CartService;
-import com.Auth.Exceptions.BuyerException.EmptyCartException;
 import com.Auth.Exceptions.BuyerException.RequiredThingsNotFoundException;
 import com.Auth.BuyerModule.Repository.BuyerAddressRepository;
 import com.Auth.BuyerModule.Repository.BuyerRepository;
@@ -22,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -31,7 +26,6 @@ public class BuyerServiceImp implements BuyerService {
 
     private final BuyerRepository buyerRepository;
     private final BuyerAddressRepository buyerAddressRepository;
-    private final CartService cartService;
 
     @Override
     @Transactional
