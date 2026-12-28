@@ -66,10 +66,12 @@ public class CatalogServiceImpl implements CatalogService {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException("Product not found"));
 
+        Instant now = Instant.now();
+
         // Buyer DRAFT/ARCHIVED product nahi dekh sakta, ID pata ho tab bhi
-        if (product.getStatus() != ProductStatus.ACTIVE) {
-            throw new ProductNotFoundException("Product not found");
-        }
+//        if (now.isAfter(product.getEndTime()) || now.isBefore(product.getStartTime())) {
+//            throw new ProductNotFoundException("Product not found");
+//        }
 
         List<Integer> stock = inventoryClient.getTotalStockThatAdded(List.of(productId)).get(productId);
 

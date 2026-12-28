@@ -51,8 +51,9 @@ public class ProductServiceImpl implements ProductService {
                 .salePrice(request.salePrice())
                 .totalQuantity(request.totalQuantity())
                 .build();
+        Instant limit = Instant.now().plus(Duration.ofMinutes(6));
+//        if(request.startTime().isBefore(Instant.now())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST , "Start time should be after than " + limit.toString());
 
-        if(request.startTime().isBefore(Instant.now())) product.setStatus(Product.ProductStatus.ACTIVE);
 
         Product savedProduct = productRepository.save(product);
         inventoryClient.initializeInventory(savedProduct.getId(), request.totalQuantity());
@@ -164,12 +165,12 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public ProductResponse getProductForCheckout(UUID productId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException("Product not found"));
+        Instant now = Instant.now();
 
-        if (product.getStatus() != Product.ProductStatus.ACTIVE) {
+        if (now.isAfter(product.getEndTime()) || now.isBefore(product.getStartTime())) {
             throw new ProductUnavailableException("Product is no longer available for checkout.");
         }
 
@@ -197,7 +198,6 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public List<ProductResponse> getProductsByIds(
             Collection<UUID> productIds) {
 
