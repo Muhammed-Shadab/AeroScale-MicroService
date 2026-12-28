@@ -120,7 +120,6 @@ public class OrderServiceImpl implements OrderService {
         if (res.status() != ReserveStatus.RESERVED) {
             throw new RedisException("Error while Reserving stock in Redis " + res.status(), res.status());
         }
-
         try{
 
             List<String> redisResponse = res.info();
